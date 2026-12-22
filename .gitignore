@@ -2,3 +2,4 @@ PLAN.md
 MANUAL_STEPS.md
 DESIGN.md
 .env
+*.DS_Store
