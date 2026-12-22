@@ -3,3 +3,6 @@ MANUAL_STEPS.md
 DESIGN.md
 .env
 *.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
