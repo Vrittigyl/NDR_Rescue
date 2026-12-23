@@ -1,0 +1,408 @@
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from app.agent.llm import OpenRouterAdapter, ParsedConversation
+from app.agent.rules import parse_rules
+from app.agent.state import ConversationContext, ConversationState
+from app.agent.templates import get_template, opening_template
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+@dataclass(frozen=True)
+class AgentReply:
+    message: str
+    state: ConversationState
+    language: str
+    outcome: str | None = None
+    written: bool = False
+
+
+class ConversationEngine:
+    def __init__(
+        self,
+        awb: str | None = None,
+        failure_reason: str = "unreachable",
+        language: str = "en",
+        llm: OpenRouterAdapter | None = None,
+        tms: Any | None = None,
+        db: Any | None = None,
+    ) -> None:
+        self.context = ConversationContext(
+            awb=awb, failure_reason=failure_reason, language=language
+        )
+        self.llm = llm
+        self.tms = tms
+        self.db = db
+
+    @property
+    def state(self) -> ConversationState:
+        return self.context.state
+
+    def opening(self) -> AgentReply:
+        self.context.state = ConversationState.COLLECTING
+        message = opening_template(self.context.failure_reason, self.context.language)
+        return AgentReply(message, self.context.state, self.context.language)
+
+    async def process(self, text: str) -> AgentReply:
+        return await self.handle(text)
+
+    async def handle(self, text: str) -> AgentReply:
+        raw = (text or "").strip()
+        rules = parse_rules(raw)
+
+        if rules.intent == "stop":
+            return await self._opt_out(rules.language)
+        if rules.intent == "abuse":
+            self.context.state = ConversationState.REFUSED
+            return AgentReply(
+                get_template(rules.language, "abuse"),
+                ConversationState.REFUSED,
+                rules.language,
+                "refused",
+            )
+        if rules.intent == "off_topic":
+            return AgentReply(
+                get_template(rules.language, "off_topic"),
+                self.context.state,
+                rules.language,
+                "off_topic",
+            )
+
+        llm_result: ParsedConversation | None = None
+        if self.llm is not None:
+            llm_result = await self.llm.parse(raw)
+        parsed = rules
+        if llm_result is not None:
+            if rules.intent == "unknown":
+                parsed = llm_result
+            elif llm_result.language != "en":
+                parsed.language = llm_result.language
+
+        language = parsed.language or self.context.language
+        self.context.language = language
+
+        if parsed.intent in ("not_ordered", "refusal"):
+            if self.context.pending_action == parsed.intent:
+                if parsed.intent == "not_ordered":
+                    self.context.pending_action = None
+                    self.context.state = ConversationState.REFUSED
+                    return AgentReply(
+                        get_template(language, "refused_close"),
+                        ConversationState.REFUSED,
+                        language,
+                        "not_ordered",
+                    )
+                self.context.pending_action = None
+                self.context.state = ConversationState.REFUSED
+                return AgentReply(
+                    get_template(language, "refused_close"),
+                    ConversationState.REFUSED,
+                    language,
+                    "refused",
+                )
+            self.context.pending_action = parsed.intent
+            self.context.state = ConversationState.CONFIRMING
+            key = "confirm_not_ordered" if parsed.intent == "not_ordered" else "confirm_refusal"
+            return AgentReply(
+                get_template(language, key),
+                ConversationState.CONFIRMING,
+                language,
+                parsed.intent,
+            )
+
+        if parsed.intent in ("yes", "no"):
+            if self.context.state != ConversationState.CONFIRMING:
+                self.context.state = ConversationState.COLLECTING
+                return AgentReply(
+                    get_template(language, "yes_no"),
+                    self.context.state,
+                    language,
+                )
+            if parsed.intent == "no":
+                self.context.state = ConversationState.COLLECTING
+                action = self.context.pending_action
+                self.context.pending_action = None
+                return AgentReply(
+                    get_template(language, f"collect_{action}" if action in {"slot", "address", "landmark", "pincode"} else "yes_no"),
+                    ConversationState.COLLECTING,
+                    language,
+                    action,
+                )
+            if self.context.pending_action in ("not_ordered", "refusal"):
+                action = self.context.pending_action
+                self.context.pending_action = None
+                self.context.state = ConversationState.REFUSED
+                return AgentReply(
+                    get_template(language, "refused_close"),
+                    ConversationState.REFUSED,
+                    language,
+                    action,
+                )
+            return await self._write_confirmed(language)
+
+        if parsed.intent == "reschedule":
+            return await self._begin_reschedule(parsed, language)
+        if parsed.intent == "address":
+            return await self._begin_address(parsed, language)
+        if parsed.intent == "landmark":
+            return await self._begin_landmark(parsed, language)
+        if parsed.intent == "prepaid":
+            return await self._begin_prepaid(language)
+        if parsed.intent == "rto":
+            return await self._begin_rto(language)
+
+        if parsed.pincode or parsed.date or parsed.slot:
+            if parsed.date or parsed.slot:
+                return await self._begin_reschedule(parsed, language)
+            if parsed.pincode:
+                return await self._begin_address(parsed, language)
+
+        self.context.ambiguous_count += 1
+        if self.context.ambiguous_count >= 2:
+            self.context.state = ConversationState.HUMAN
+            return AgentReply(
+                get_template(language, "human"),
+                ConversationState.HUMAN,
+                language,
+                "human",
+            )
+        self.context.state = ConversationState.COLLECTING
+        return AgentReply(
+            get_template(language, "yes_no"),
+            ConversationState.COLLECTING,
+            language,
+        )
+
+    async def _begin_reschedule(self, parsed: ParsedConversation, language: str) -> AgentReply:
+        if parsed.date:
+            self.context.pending["date"] = parsed.date
+        if parsed.slot:
+            self.context.pending["slot"] = parsed.slot
+        date_value = self.context.pending.get("date")
+        slot = self.context.pending.get("slot")
+        if not date_value or not slot:
+            self.context.pending_action = "slot"
+            self.context.state = ConversationState.COLLECTING
+            return AgentReply(
+                get_template(language, "collect_slot"),
+                ConversationState.COLLECTING,
+                language,
+                "reschedule",
+            )
+        self.context.pending_action = "reschedule"
+        self.context.state = ConversationState.CONFIRMING
+        return AgentReply(
+            get_template(
+                language,
+                "confirm_reschedule",
+                date=date_value.isoformat() if isinstance(date_value, date) else date_value,
+                slot=slot,
+            ),
+            ConversationState.CONFIRMING,
+            language,
+            "reschedule",
+        )
+
+    async def _begin_address(self, parsed: ParsedConversation, language: str) -> AgentReply:
+        if parsed.line1:
+            self.context.pending["line1"] = parsed.line1
+        if parsed.city:
+            self.context.pending["city"] = parsed.city
+        if parsed.pincode:
+            self.context.pending["pincode"] = parsed.pincode
+        if parsed.landmark:
+            self.context.pending["landmark"] = parsed.landmark
+        pincode = self.context.pending.get("pincode")
+        if not pincode:
+            self.context.pending_action = "pincode"
+            self.context.state = ConversationState.COLLECTING
+            return AgentReply(
+                get_template(language, "collect_pincode"),
+                ConversationState.COLLECTING,
+                language,
+                "address",
+            )
+        if self.tms is not None:
+            try:
+                result = await self.tms.check_pincode(pincode)
+                if result.get("serviceable") is False:
+                    raise ValueError("pincode not serviceable")
+            except Exception:  # noqa: BLE001 - TMS failures are customer-safe fallbacks
+                self.context.pending_action = "pincode"
+                self.context.state = ConversationState.COLLECTING
+                return AgentReply(
+                    get_template(language, "invalid_pincode"),
+                    ConversationState.COLLECTING,
+                    language,
+                    "address",
+                )
+        line1 = self.context.pending.get("line1")
+        city = self.context.pending.get("city")
+        if not line1 or not city:
+            self.context.pending_action = "address"
+            self.context.state = ConversationState.COLLECTING
+            return AgentReply(
+                get_template(language, "collect_address"),
+                ConversationState.COLLECTING,
+                language,
+                "address",
+            )
+        self.context.pending_action = "address"
+        self.context.state = ConversationState.CONFIRMING
+        return AgentReply(
+            get_template(
+                language,
+                "confirm_address",
+                address=line1,
+                landmark=self.context.pending.get("landmark", ""),
+                city=city,
+                pincode=pincode,
+            ),
+            ConversationState.CONFIRMING,
+            language,
+            "address",
+        )
+
+    async def _begin_landmark(self, parsed: ParsedConversation, language: str) -> AgentReply:
+        if parsed.landmark:
+            self.context.pending["landmark"] = parsed.landmark
+        landmark = self.context.pending.get("landmark")
+        if not landmark:
+            self.context.pending_action = "landmark"
+            self.context.state = ConversationState.COLLECTING
+            return AgentReply(
+                get_template(language, "collect_landmark"),
+                ConversationState.COLLECTING,
+                language,
+                "landmark",
+            )
+        self.context.pending_action = "landmark"
+        self.context.state = ConversationState.CONFIRMING
+        return AgentReply(
+            get_template(language, "confirm_landmark", landmark=landmark),
+            ConversationState.CONFIRMING,
+            language,
+            "landmark",
+        )
+
+    async def _begin_prepaid(self, language: str) -> AgentReply:
+        self.context.pending_action = "prepaid"
+        self.context.state = ConversationState.CONFIRMING
+        return AgentReply(
+            get_template(language, "confirm_prepaid"),
+            ConversationState.CONFIRMING,
+            language,
+            "prepaid",
+        )
+
+    async def _begin_rto(self, language: str) -> AgentReply:
+        self.context.pending_action = "rto"
+        self.context.state = ConversationState.CONFIRMING
+        return AgentReply(
+            get_template(language, "confirm_rto"),
+            ConversationState.CONFIRMING,
+            language,
+            "rto",
+        )
+
+    async def _write_confirmed(self, language: str) -> AgentReply:
+        action = self.context.pending_action
+        wrote = False
+        if self.tms is not None and self.context.awb:
+            try:
+                if action == "reschedule":
+                    date_value = self.context.pending["date"]
+                    slot = self.context.pending["slot"]
+                    await self.tms.reattempt(
+                        self.context.awb,
+                        date_value,
+                        slot,
+                        idempotency_key=self._intent_key(action),
+                        today=datetime.now(IST).date(),
+                    )
+                elif action == "address":
+                    await self.tms.update_address(
+                        self.context.awb,
+                        line1=self.context.pending["line1"],
+                        landmark=self.context.pending.get("landmark", ""),
+                        city=self.context.pending["city"],
+                        pincode=self.context.pending["pincode"],
+                        idempotency_key=self._intent_key(action),
+                    )
+                elif action == "landmark":
+                    await self.tms.update_address(
+                        self.context.awb,
+                        line1="",
+                        landmark=self.context.pending["landmark"],
+                        city="",
+                        pincode="",
+                        idempotency_key=self._intent_key(action),
+                    )
+                elif action == "prepaid":
+                    await self.tms.set_prepaid(
+                        self.context.awb,
+                        idempotency_key=self._intent_key(action),
+                    )
+                elif action == "rto":
+                    await self.tms.confirm_rto(
+                        self.context.awb,
+                        "customer requested RTO",
+                        idempotency_key=self._intent_key(action),
+                    )
+                wrote = True
+            except Exception:  # noqa: BLE001 - writes may fail or be uncertain
+                wrote = False
+        else:
+            wrote = True
+
+        self.context.pending_action = None
+        self.context.pending.clear()
+        self.context.state = ConversationState.WRITTEN if wrote else ConversationState.HUMAN
+        message = (
+            get_template(language, "written")
+            if wrote
+            else get_template(language, "human")
+        )
+        return AgentReply(message, self.context.state, language, action, wrote)
+
+    def _intent_key(self, action: str) -> str:
+        parts = f"{self.context.awb}:{action}:{sorted(self.context.pending.items())}"
+        return hashlib.sha256(parts.encode()).hexdigest()
+
+    async def _opt_out(self, language: str) -> AgentReply:
+        self.context.state = ConversationState.OPTED_OUT
+        if self.db is not None and self.context.awb:
+            from app.models import OptOut
+
+            existing = self.db.get(OptOut, self.context.awb)
+            if existing is None:
+                self.db.add(OptOut(awb=self.context.awb))
+                self.db.commit()
+        if self.tms is not None and self.context.awb:
+            await self.tms.opt_out(
+                self.context.awb,
+                idempotency_key=self._intent_key("opt_out"),
+            )
+        return AgentReply(
+            get_template(language, "stop"),
+            ConversationState.OPTED_OUT,
+            language,
+            "opted_out",
+        )
+
+    def close(self) -> AgentReply:
+        self.context.close()
+        return AgentReply(
+            "",
+            ConversationState.CLOSED,
+            self.context.language,
+        )
+
+
+ConversationAgent = ConversationEngine
