@@ -1,13 +1,26 @@
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
+
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from dotenv import load_dotenv
+
+from app.db import init_db
+from app.privacy import install_pii_log_filter
 
 load_dotenv()
 
-app = FastAPI(title="Dellivery NDR Rescue")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    install_pii_log_filter()
+    init_db()
+    yield
+
+
+app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
 
 
 @app.get("/healthz")
