@@ -4,7 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import init_db
@@ -17,10 +17,29 @@ load_dotenv()
 async def lifespan(_: FastAPI):
     install_pii_log_filter()
     init_db()
-    yield
+    try:
+        yield
+    finally:
+        if os.getenv("ENABLE_EVAL_HOOKS", "false").lower() == "true":
+            from app.api.eval import close_eval_clients
+
+            await close_eval_clients()
 
 
 app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+
+if os.getenv("ENABLE_EVAL_HOOKS", "false").lower() == "true":
+    from app.api.eval import router as eval_router
+
+    app.include_router(eval_router)
+else:
+    @app.api_route(
+        "/api/eval/{full_path:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        include_in_schema=False,
+    )
+    def eval_disabled(full_path: str):
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
 
 
 @app.get("/healthz")
