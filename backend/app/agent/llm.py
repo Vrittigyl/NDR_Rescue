@@ -32,7 +32,13 @@ class ParsedConversation(BaseModel):
 
 
 def validate_llm_json(payload: str | dict) -> ParsedConversation:
-    data = json.loads(payload) if isinstance(payload, str) else payload
+    if isinstance(payload, str):
+        cleaned = payload.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.strip("`").removeprefix("json").strip()
+        data = json.loads(cleaned)
+    else:
+        data = payload
     return ParsedConversation.model_validate(data)
 
 
@@ -87,8 +93,9 @@ class OpenRouterAdapter:
             )
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
-            payload = json.loads(content)
-            return validate_llm_json(payload)
+            if not isinstance(content, str):
+                return None
+            return validate_llm_json(content)
         except (httpx.HTTPError, KeyError, IndexError, json.JSONDecodeError, ValidationError):
             return None
 

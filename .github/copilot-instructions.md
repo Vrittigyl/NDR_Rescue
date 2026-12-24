@@ -2,7 +2,7 @@
 Stack: Python 3.12, FastAPI, SQLAlchemy 2, httpx, Pydantic v2, pytest | React, Vite, Tailwind, TS.
 DB: Postgres (prod) / SQLite (local). Use `create_all()` on startup (no Alembic).
 Deploy: One Render web service (FastAPI serves built Vite frontend).
-LLM: Provider interface (Gemini primary, Groq fallback); model names via env vars.
+LLM: Provider interface (Google: Gemma 4 26B A4B (free) primary); model names via env vars.
 
 Layout: backend/app/{api,tms,agent,safety,db,services}, backend/tests, frontend/src, docs, evals.
 

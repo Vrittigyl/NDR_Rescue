@@ -75,42 +75,30 @@ class ConversationEngine:
             )
 
         llm_result: ParsedConversation | None = None
-        if self.llm is not None:
-            llm_result = await self.llm.parse(raw)
         parsed = rules
-        if llm_result is not None:
-            if rules.intent == "unknown":
+        if rules.intent == "unknown" and self.llm is not None:
+            llm_result = await self.llm.parse(raw)
+            if llm_result is not None:
                 parsed = llm_result
-            elif llm_result.language != "en":
-                parsed.language = llm_result.language
-
+                
         language = parsed.language or self.context.language
         self.context.language = language
 
         if parsed.intent in ("not_ordered", "refusal"):
             if self.context.pending_action == parsed.intent:
-                if parsed.intent == "not_ordered":
-                    self.context.pending_action = None
-                    self.context.state = ConversationState.REFUSED
-                    return AgentReply(
-                        get_template(language, "refused_close"),
-                        ConversationState.REFUSED,
-                        language,
-                        "not_ordered",
-                    )
                 self.context.pending_action = None
                 self.context.state = ConversationState.REFUSED
+                outcome = "not_ordered" if parsed.intent == "not_ordered" else "refused"
                 return AgentReply(
                     get_template(language, "refused_close"),
                     ConversationState.REFUSED,
                     language,
-                    "refused",
+                    outcome,
                 )
             self.context.pending_action = parsed.intent
             self.context.state = ConversationState.CONFIRMING
-            key = "confirm_not_ordered" if parsed.intent == "not_ordered" else "confirm_refusal"
             return AgentReply(
-                get_template(language, key),
+                get_template(language, f"confirmed_{parsed.intent}"),
                 ConversationState.CONFIRMING,
                 language,
                 parsed.intent,
