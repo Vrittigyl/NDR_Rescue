@@ -302,50 +302,102 @@ class ConversationEngine:
     async def _write_confirmed(self, language: str) -> AgentReply:
         action = self.context.pending_action
         wrote = False
-        if self.tms is not None and self.context.awb:
+        intent_key = self._intent_key(action) if action else ""
+        intent_exists = False
+
+        if self.db is not None and action and intent_key:
+            from sqlalchemy import select
+
+            from app.models import TimelineEvent, WriteIntent
+
             try:
-                if action == "reschedule":
-                    date_value = self.context.pending["date"]
-                    slot = self.context.pending["slot"]
-                    await self.tms.reattempt(
-                        self.context.awb,
-                        date_value,
-                        slot,
-                        idempotency_key=self._intent_key(action),
-                        today=datetime.now(IST).date(),
-                    )
-                elif action == "address":
-                    await self.tms.update_address(
-                        self.context.awb,
-                        line1=self.context.pending["line1"],
-                        landmark=self.context.pending.get("landmark", ""),
-                        city=self.context.pending["city"],
-                        pincode=self.context.pending["pincode"],
-                        idempotency_key=self._intent_key(action),
-                    )
-                elif action == "landmark":
-                    await self.tms.update_address(
-                        self.context.awb,
-                        line1="",
-                        landmark=self.context.pending["landmark"],
-                        city="",
-                        pincode="",
-                        idempotency_key=self._intent_key(action),
-                    )
-                elif action == "prepaid":
-                    await self.tms.set_prepaid(
-                        self.context.awb,
-                        idempotency_key=self._intent_key(action),
-                    )
-                elif action == "rto":
-                    await self.tms.confirm_rto(
-                        self.context.awb,
-                        "customer requested RTO",
-                        idempotency_key=self._intent_key(action),
-                    )
+                existing = self.db.execute(
+                    select(WriteIntent).where(WriteIntent.idempotency_key == intent_key)
+                ).scalar_one_or_none()
+            except Exception:  # noqa: BLE001 - database lookup must not block a write
+                existing = None
+            if existing is not None:
+                intent_exists = True
                 wrote = True
-            except Exception:  # noqa: BLE001 - writes may fail or be uncertain
-                wrote = False
+            else:
+                self.db.add(
+                    WriteIntent(
+                        idempotency_key=intent_key,
+                        awb=self.context.awb or "",
+                        action=action,
+                    )
+                )
+                try:
+                    self.db.commit()
+                except Exception:  # noqa: BLE001 - preserve duplicate detection after commit
+                    self.db.rollback()
+                    existing = self.db.execute(
+                        select(WriteIntent).where(WriteIntent.idempotency_key == intent_key)
+                    ).scalar_one_or_none()
+                    if existing is not None:
+                        intent_exists = True
+                        wrote = True
+
+        if self.tms is not None and self.context.awb:
+            if not intent_exists:
+                try:
+                    if action == "reschedule":
+                        date_value = self.context.pending["date"]
+                        slot = self.context.pending["slot"]
+                        await self.tms.reattempt(
+                            self.context.awb,
+                            date_value,
+                            slot,
+                            idempotency_key=intent_key,
+                            today=datetime.now(IST).date(),
+                        )
+                    elif action == "address":
+                        await self.tms.update_address(
+                            self.context.awb,
+                            line1=self.context.pending["line1"],
+                            landmark=self.context.pending.get("landmark", ""),
+                            city=self.context.pending["city"],
+                            pincode=self.context.pending["pincode"],
+                            idempotency_key=intent_key,
+                        )
+                    elif action == "landmark":
+                        await self.tms.update_address(
+                            self.context.awb,
+                            line1="",
+                            landmark=self.context.pending["landmark"],
+                            city="",
+                            pincode="",
+                            idempotency_key=intent_key,
+                        )
+                    elif action == "prepaid":
+                        await self.tms.set_prepaid(
+                            self.context.awb,
+                            idempotency_key=intent_key,
+                        )
+                    elif action == "rto":
+                        await self.tms.confirm_rto(
+                            self.context.awb,
+                            "customer requested RTO",
+                            idempotency_key=intent_key,
+                        )
+                    wrote = True
+                    if self.db is not None:
+                        event_type = {
+                            "reschedule": "reattempt",
+                            "address": "address_update",
+                            "landmark": "address_update",
+                            "rto": "rto_confirmed",
+                        }.get(action or "", "write")
+                        self.db.add(
+                            TimelineEvent(
+                                awb=self.context.awb,
+                                event_type=event_type,
+                                details={"action": action},
+                            )
+                        )
+                        self.db.commit()
+                except Exception:  # noqa: BLE001 - writes may fail or be uncertain
+                    wrote = False
         else:
             wrote = True
 
