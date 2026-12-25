@@ -12,6 +12,8 @@ from app.privacy import install_pii_log_filter
 
 load_dotenv()
 
+from app.api.ops import chat_router, ops_router
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -27,6 +29,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+app.include_router(ops_router)
+app.include_router(chat_router)
 
 if os.getenv("ENABLE_EVAL_HOOKS", "false").lower() == "true":
     from app.api.eval import router as eval_router
