@@ -6,7 +6,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
     "en": {
         "opening_unreachable": "Hi, we could not reach you for delivery. Would you like to reschedule?",
         "opening_wrong_address": "Hi, the delivery address could not be validated. Can we correct it?",
-        "opening_not_ordered": "Hi, are you saying this order was not placed?",
+        "opening_cod_not_ready": "Hi, cash wasn't ready for delivery. Switch to prepaid?",
         "opening_refused": "Hi, we are sorry you declined delivery. Please confirm if you want to close this request.",
         "confirm_reschedule": "Should I reschedule to {date} in the {slot} slot?",
         "confirm_address": "Please confirm this corrected address: {address}, {landmark}, {city}, {pincode}.",
@@ -31,7 +31,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
     "hinglish": {
         "opening_unreachable": "Hi, delivery ke liye aapse contact nahi ho paya. Kya aap delivery reschedule karna chahenge?",
         "opening_wrong_address": "Hi, delivery address validate nahi hua. Kya hum address correct kar sakte hain?",
-        "opening_not_ordered": "Hi, kya aap keh rahe hain ki ye order nahi kiya tha?",
+        "opening_cod_not_ready": "Namaste, cash ready nahi tha. Kya aap is order ko prepaid mein switch karna chahenge?",
         "opening_refused": "Hi, delivery decline karne ke liye sorry. Kya is request ko close karein?",
         "confirm_reschedule": "Kya main {date} ko {slot} slot mein reschedule karun?",
         "confirm_address": "Kya ye address confirm hai: {address}, {landmark}, {city}, {pincode}?",
@@ -40,13 +40,13 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "confirm_rto": "Kya is shipment ke liye RTO request karun?",
         "confirm_not_ordered": "Please confirm: kya aapne ye shipment nahi order kiya?",
         "confirm_refusal": "Please confirm: kya aap delivery refuse karna chahte hain?",
-        "yes_no": "Kripya haan ya no reply karein.",
+        "yes_no": "Kripya haan ya na reply karein.",
         "stop": "Aapko opt out kar diya gaya hai. Koi aur message nahi bheja jayega.",
         "abuse": "Hum is conversation ko continue nahi kar sakte. Support se contact karein.",
         "off_topic": "Main sirf is delivery mein help kar sakta hoon. Apni delivery request batayein.",
         "human": "Main is conversation ko support agent ko hand over kar raha hoon.",
         "written": "Aapki request confirm ho gayi hai aur update process ho raha hai.",
-        "collect_slot": "Kaunsi date aur slot chalega: aaj se 3 din tak, Sunday nahi?",
+        "collect_slot": "Kaunsi date aur slot chalega? Aaj se 3 din tak, Sunday chodkar.",
         "collect_address": "Kripya corrected address, city, pincode aur landmark bhejein.",
         "collect_landmark": "Kripya landmark bhejein.",
         "collect_pincode": "Kripya 6-digit pincode bhejein.",
@@ -56,7 +56,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
     "hi": {
         "opening_unreachable": "नमस्ते, डिलीवरी के लिए आपसे संपर्क नहीं हो पाया। क्या आप डिलीवरी फिर से शेड्यूल करना चाहेंगे?",
         "opening_wrong_address": "नमस्ते, डिलीवरी पता सत्यापित नहीं हुआ। क्या हम पता सुधार सकते हैं?",
-        "opening_not_ordered": "नमस्ते, क्या आप कह रहे हैं कि यह ऑर्डर नहीं किया गया था?",
+        "opening_cod_not_ready": "नमस्ते, कैश तैयार नहीं था। क्या आप इस ऑर्डर को प्रीपेड में बदलना चाहेंगे?",
         "opening_refused": "नमस्ते, डिलीवरी अस्वीकार करने के लिए खेद है। क्या इस अनुरोध को बंद करें?",
         "confirm_reschedule": "क्या मैं {date} को {slot} स्लॉट में पुनर्निर्धारित करूं?",
         "confirm_address": "क्या यह पता सही है: {address}, {landmark}, {city}, {pincode}?",
@@ -71,7 +71,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "off_topic": "मैं केवल इस डिलीवरी में सहायता कर सकता हूं। अपनी डिलीवरी अनुरोध बताएं।",
         "human": "मैं इस बातचीत को सहायता एजेंट को दे रहा हूं।",
         "written": "आपका अनुरोध पुष्टि हो गया है और अपडेट लिखा जा रहा है।",
-        "collect_slot": "कौन सी तारीख और समय स्लॉट उपयुक्त है: आज से 3 दिन आगे, रविवार छोड़कर?",
+        "collect_slot": "कौन सी तारीख और समय स्लॉट उपयुक्त है? आज से 3 दिन आगे, रविवार छोड़कर",
         "collect_address": "कृपया सही पता, शहर, पिनकोड और लैंडमार्क भेजें।",
         "collect_landmark": "कृपया लैंडमार्क भेजें।",
         "collect_pincode": "कृपया 6-अंक का पिनकोड भेजें।",
@@ -81,8 +81,8 @@ _TEMPLATES: dict[str, dict[str, str]] = {
     "ta": {
         "opening_unreachable": "வணக்கம், டெலிவரிக்காக உங்களை தொடர்பு கொள்ள முடியவில்லை. டெலிவரியை மாற்ற வேண்டுமா?",
         "opening_wrong_address": "வணக்கம், டெலிவரி முகவரி சரிபார்க்கப்படவில்லை. முகவரியை சரிசெய்யலாமா?",
-        "opening_not_ordered": "வணக்கம், இந்த ஆர்டர் செய்யவில்லை என்று சொல்கிறீர்களா?",
- "opening_refused": "வணக்கம், டெலிவரியை மறுத்ததற்கு வருந்துகிறோம். இந்த கோரிக்கையை மூடவா?",
+        "opening_cod_not_ready": "வணக்கம், பணம் தயாராக இல்லை. ப்ரீபெய்டுக்கு மாற்றலாமா?",
+        "opening_refused": "வணக்கம், டெலிவரியை மறுத்ததற்கு வருந்துகிறோம். இந்த கோரிக்கையை மூடவா?",
         "confirm_reschedule": "{date} அன்று {slot} நேரத்தில் மாற்றலாமா?",
         "confirm_address": "இந்த முகவரி சரியா: {address}, {landmark}, {city}, {pincode}?",
         "confirm_landmark": "{landmark} லேண்ட்மார்க்காக சேமிக்கலாமா?",
@@ -106,7 +106,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
     "ta_latn": {
         "opening_unreachable": "Hi, delivery-ku ungalai contact panna mudiyala. Delivery reschedule panna virumburingala?",
         "opening_wrong_address": "Hi, delivery address validate aagala. Address correct panna mudiyuma?",
-        "opening_not_ordered": "Hi, indha order pannala-nu solraengala?",
+        "opening_cod_not_ready": "Vanakkam, panam thayaaraaga illai. Prepaid-ukku maatralaamaa?",
         "opening_refused": "Hi, delivery refuse pannathukku sorry. Indha request-a close pannalama?",
         "confirm_reschedule": "{date} {slot} slot-ku reschedule pannalama?",
         "confirm_address": "Indha address confirm aa: {address}, {landmark}, {city}, {pincode}?",
@@ -138,7 +138,7 @@ def get_template(language: str, key: str, **values: object) -> str:
 
 
 def opening_template(reason: str, language: str) -> str:
-    key = f"opening_{reason if reason in {'unreachable', 'wrong_address', 'not_ordered', 'refused'} else 'unreachable'}"
+    key = f"opening_{reason if reason in {'unreachable', 'wrong_address', 'cod_not_ready', 'refused'} else 'unreachable'}"
     return get_template(language, key)
 
 

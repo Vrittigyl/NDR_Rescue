@@ -55,10 +55,7 @@ _clients: dict[int, TMSClient] = {}
 
 def _tms_base_url() -> str:
     return (
-        os.getenv("TMS_BASE_URL")
-        or os.getenv("DELLIVERY_TMS_BASE_URL")
-        or os.getenv("TMS_API_BASE_URL")
-        or "http://localhost:8001"
+        os.getenv("TMS_BASE_URL") or "http://localhost:8001"
     )
 
 
@@ -106,6 +103,16 @@ def _persist_context(conversation: Conversation, engine: ConversationEngine) -> 
     conversation.ambiguous_count = engine.context.ambiguous_count
 
 
+def _failure_reason_from(reason_code: str) -> str:
+    reason = reason_code.upper()
+    if reason == "ADDRESS_ISSUE" or "ADDRESS" in reason:
+        return "wrong_address"
+    if reason == "CUSTOMER_REFUSED":
+        return "refused" 
+    if reason == "COD_NOT_READY":
+        return "cod_not_ready"
+    return "unreachable"
+
 async def close_eval_clients() -> None:
     for client in _clients.values():
         await client.__aexit__()
@@ -120,17 +127,35 @@ async def create_conversation(
     tms = TMSClient(_tms_base_url(), body.tms_api_key)
 
     failure_reason = "unreachable"
+    language = "en"
     try:
-        shipment = await tms.get_shipment(body.awb)
-        if str(shipment.get("status", "")).lower() in {"wrong_address", "address_issue"}:
-            failure_reason = "wrong_address"
-    except Exception:  # noqa: BLE001, S110 - opening remains customer-safe
+        ndr_body = await tms.get_ndr(body.awb)
+        ndr_match = next(
+            (item for item in ndr_body.get("data", []) if item.get("awb") == body.awb),
+            None,
+        )
+        if ndr_match:
+            failure_reason = _failure_reason_from(str(ndr_match.get("reason_code", "")))
+            preferred = (ndr_match.get("customer") or {}).get("preferred_language")
+            if preferred in {"en", "hinglish", "hi", "ta", "ta_latn"}:
+                language = preferred
+        else:
+            shipment = await tms.get_shipment(body.awb)
+            failed_event = next(
+                (
+                    e for e in reversed(shipment.get("timeline") or [])
+                    if str(e.get("event", "")).upper() == "DELIVERY_FAILED"
+                ),
+                None,
+            )
+            failure_reason = _failure_reason_from(str((failed_event or {}).get("detail", "")))
+    except Exception as exc:  # noqa: BLE001, S110 - opening remains customer-safe
         pass
 
     conversation = Conversation(
         awb=body.awb,
         state=ConversationState.OPENED.value,
-        language="en",
+        language=language,
         pending={},
         ambiguous_count=0,
     )
@@ -140,7 +165,7 @@ async def create_conversation(
     engine = ConversationEngine(
         awb=body.awb,
         failure_reason=failure_reason,
-        language="en",
+        language=language,
         llm=OpenRouterAdapter(),
         tms=tms,
         db=db,

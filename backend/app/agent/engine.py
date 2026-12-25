@@ -56,6 +56,16 @@ class ConversationEngine:
         raw = (text or "").strip()
         rules = parse_rules(raw)
 
+        print(f"[ENGINE:IN] awb={self.context.awb} state={self.context.state} pending_action={self.context.pending_action} pending={self.context.pending} raw={raw!r}")
+        print(f"[ENGINE:RULES] intent={rules.intent} lang={rules.language} date={rules.date} slot={rules.slot} pincode={rules.pincode} city={rules.city} line1={rules.line1} landmark={rules.landmark}")
+
+        if self.context.state == ConversationState.OPTED_OUT:
+            return AgentReply(
+                "",
+                ConversationState.OPTED_OUT,
+                self.context.language,
+                "opted_out",
+            )
         if rules.intent == "stop":
             return await self._opt_out(rules.language)
         if rules.intent == "abuse":
@@ -73,14 +83,22 @@ class ConversationEngine:
                 rules.language,
                 "off_topic",
             )
-
+        if self.context.state == ConversationState.WRITTEN:
+            return AgentReply(
+                get_template(self.context.language, "written"),
+                ConversationState.WRITTEN,
+                self.context.language,
+                self.context.pending_action or "written",
+                written=True,
+            )
         llm_result: ParsedConversation | None = None
         parsed = rules
         if rules.intent == "unknown" and self.llm is not None:
             llm_result = await self.llm.parse(raw)
             if llm_result is not None:
                 parsed = llm_result
-                
+        else:
+            print(f"[ENGINE:LLM] skipped (rules.intent={rules.intent!r}, llm_is_none={self.llm is None})")
         language = parsed.language or self.context.language
         self.context.language = language
 
@@ -98,14 +116,22 @@ class ConversationEngine:
             self.context.pending_action = parsed.intent
             self.context.state = ConversationState.CONFIRMING
             return AgentReply(
-                get_template(language, f"confirmed_{parsed.intent}"),
+                get_template(language, f"confirm_{parsed.intent}"),
                 ConversationState.CONFIRMING,
                 language,
                 parsed.intent,
             )
 
         if parsed.intent in ("yes", "no"):
+            print(f"[ENGINE:YES_NO] intent={parsed.intent} state={self.context.state} pending_action={self.context.pending_action} failure_reason={self.context.failure_reason}")
             if self.context.state != ConversationState.CONFIRMING:
+                if parsed.intent == "yes" and self.context.pending_action is None:
+                    if self.context.failure_reason in {"unreachable", "future_delivery"}:
+                        return await self._begin_reschedule(parsed, language)
+                    if self.context.failure_reason == "address_issue":
+                        return await self._begin_address(parsed, language)
+                    if self.context.failure_reason == "cod_not_ready":
+                        return await self._begin_prepaid(language)
                 self.context.state = ConversationState.COLLECTING
                 return AgentReply(
                     get_template(language, "yes_no"),
@@ -123,15 +149,7 @@ class ConversationEngine:
                     action,
                 )
             if self.context.pending_action in ("not_ordered", "refusal"):
-                action = self.context.pending_action
-                self.context.pending_action = None
-                self.context.state = ConversationState.REFUSED
-                return AgentReply(
-                    get_template(language, "refused_close"),
-                    ConversationState.REFUSED,
-                    language,
-                    action,
-                )
+                self.context.pending_action = "rto"
             return await self._write_confirmed(language)
 
         if parsed.intent == "reschedule":
@@ -150,7 +168,16 @@ class ConversationEngine:
                 return await self._begin_reschedule(parsed, language)
             if parsed.pincode:
                 return await self._begin_address(parsed, language)
-
+            
+        if self.context.pending_action in {"slot", "address", "landmark", "pincode"}:
+            self.context.state = ConversationState.COLLECTING
+            return AgentReply(
+                get_template(language, f"collect_{self.context.pending_action}"),
+                ConversationState.COLLECTING,
+                language,
+                self.context.pending_action,
+            )
+        print(f"[ENGINE:FALLBACK] parsed.intent={parsed.intent} ambiguous_count={self.context.ambiguous_count} lang={language}")
         self.context.ambiguous_count += 1
         if self.context.ambiguous_count >= 2:
             self.context.state = ConversationState.HUMAN

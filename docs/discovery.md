@@ -46,3 +46,6 @@
 - **Unauthorized promises (discounts/refunds):** LLM returns *structured JSON only*; all customer-facing text comes from reviewed templates.
 - **Unserviceable pincodes:** Validate corrected pincodes against the TMS pincode endpoint before writing address updates.
 - **Spam / compliance violation:** Enforce a hard cap of 1 reminder and persist `STOP` opt-outs immediately in both the local DB and TMS opt-out endpoint.
+
+**Eval Hook & TMS Credentials:** The /api/eval/* endpoints keep each conversation's TMSClient strictly in memory and never persist the caller's tms_api_key to SQLite (zero credentials at rest). Write idempotency under dropped or 5xx TMS responses is handled in-request via Idempotency-Key headers and read-after-write verification (get_shipment).
+**Limitation:** Because _clients is in memory, restarting the backend mid-conversation returns 404 Conversation not found for existing eval IDs. In production, the deployment runs without --reload, and for local dev restarts, simply start a new eval conversation.

@@ -10,15 +10,24 @@ IST = ZoneInfo("Asia/Kolkata")
 
 STOP_WORDS = (
     "stop", "unsubscribe", "opt out", "optout",
+    "band karo", "band kar do", "bandh karo", "band kar",
+    "mat bhejo", "msg band", "message band",
     "रोक", "बंद", "अनसब्सक्राइब",
     "நிறுத்து", "niruththu", "nirutthu",
 )
-YES_WORDS = ("yes", "y", "haan", "han", "हाँ", "हां", "ஆம்", "aama", "aamam")
-NO_WORDS = ("no", "n", "nah", "nahi", "नहीं", "ना", "இல்லை", "illa", "illai")
+YES_PATTERN = re.compile(
+    r"^(yes|y|yeah|yep|haan|haan sahi hai|han|ha|ji|haan\s+ji|ok|okay|sure|हाँ|हां|ஆம்|aama|aamam)(\s+(please|plz|bhai|ji))?$"
+)
+NO_PATTERN = re.compile(
+    r"^(no|n|nope|nah|nahi|nahin|na|mat|नहीं|ना|இல்லை|illa|illai)(\s+(thanks|thank\s+you|bhai|ji))?$"
+)
 ABUSE_WORDS = ("stupid", "idiot", "bastard", "madarchod", "behenchod", "முட்டாள்")
 
-SLOTS = {"morning", "afternoon", "evening"}
-
+def _matches_phrase(text: str, phrase: str) -> bool:
+    p = phrase.lower()
+    if p.isascii():
+        return re.search(rf"\b{re.escape(p)}\b", text) is not None
+    return p in text
 
 def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
     raw = (text or "").strip()
@@ -26,16 +35,15 @@ def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
     now = now or datetime.now(IST)
     today = now.astimezone(IST).date()
 
-    if any(word in lower for word in (word.lower() for word in STOP_WORDS)):
+    if any(_matches_phrase(lower, word) for word in STOP_WORDS):
         return ParsedConversation(language=_detect_language(raw), intent="stop")
-    if any(word in lower for word in (word.lower() for word in ABUSE_WORDS)):
+    if any(_matches_phrase(lower, word) for word in ABUSE_WORDS):
         return ParsedConversation(language=_detect_language(raw), intent="abuse")
 
-    yes = any(re.search(rf"\b{re.escape(word)}\b", lower) for word in YES_WORDS)
-    no = any(re.search(rf"\b{re.escape(word)}\b", lower) for word in NO_WORDS)
-    if yes:
+    cleaned = re.sub(r"[.!?,]+", "", lower).strip()
+    if YES_PATTERN.match(cleaned):
         return ParsedConversation(language=_detect_language(raw), intent="yes")
-    if no:
+    if NO_PATTERN.match(cleaned):
         return ParsedConversation(language=_detect_language(raw), intent="no")
 
     pincode_match = re.search(r"(?<!\d)(\d{6})(?!\d)", raw)
@@ -43,8 +51,12 @@ def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
 
     parsed_date: date | None = None
     slot: str | None = None
-    if re.search(r"\btoday\b|आज|இன்று", lower):
+    if re.search(r"\b(today|aaj)\b|आज|இன்று", lower):
         parsed_date = today
+    elif re.search(r"\b(parso|parson|day after tomorrow)\b|परसों|நாளை மறுநாள்", lower):
+        parsed_date = today + timedelta(days=2)
+    elif re.search(r"\b(tomorrow|kal)\b|कल|நாளை", lower):
+        parsed_date = today + timedelta(days=1)
     else:
         for offset in range(1, 4):
             candidate = today + timedelta(days=offset)
@@ -57,23 +69,16 @@ def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
             if any(word in lower for word in words):
                 parsed_date = candidate
                 break
-        if "tomorrow" in lower or "kal" in lower or "कल" in lower or "நாளை" in lower:
-            parsed_date = today + timedelta(days=1)
 
-    for candidate in SLOTS:
-        if re.search(rf"\b{candidate}\b", lower):
-            slot = candidate
-            break
-    if "morning" not in lower and ("सुबह" in lower or "காலை" in lower):
+    if re.search(r"\b(morning|subah|mrng)\b|सुबह|காலை", lower):
         slot = "morning"
-    if "afternoon" not in lower and ("दोपहर" in lower or "மதியம்" in lower):
+    elif re.search(r"\b(afternoon|dopahar|dopaher|noon)\b|दोपहर|மதியம்", lower):
         slot = "afternoon"
-    if "evening" not in lower and ("शाम" in lower or "संध्या" in lower or "மாலை" in lower):
+    elif re.search(r"\b(evening|sham|shaam|eve)\b|शाम|संध्या|மாலை", lower):
         slot = "evening"
 
     if parsed_date and parsed_date.weekday() == 6:
         parsed_date = None
-
     line1: str | None = None
     city: str | None = None
     if pincode and "address" in lower:
@@ -85,9 +90,8 @@ def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
         if address_match:
             line1 = address_match.group(1).strip()
             city = address_match.group(2).strip()
-
     intent = "unknown"
-    if any(word in lower for word in ("not ordered", "didn't order", "did not order", "ऑर्डर नहीं", "ஆர்டர் செய்யவில்லை")):
+    if any(word in lower for word in ("not ordered", "didn't order", "never ordered", "did not order", "don't remember ordering", "ऑर्डर नहीं", "ஆர்டர் செய்யவில்லை")):
         intent = "not_ordered"
     elif any(word in lower for word in ("reschedule", "change date", "another date", "बदल", "மாற்ற")):
         intent = "reschedule"
