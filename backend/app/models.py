@@ -43,6 +43,22 @@ class Conversation(Base):
     )
 
 
+class ConversationMeta(Base):
+    __tablename__ = "conversation_meta"
+
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("conversations.id"), primary_key=True
+    )
+    chat_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    failure_reason: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="unreachable"
+    )
+    brand: Mapped[str] = mapped_column(String(128), nullable=False, default="Dellivery")
+    human: Mapped[bool] = mapped_column(nullable=False, default=False)
+    is_demo: Mapped[bool] = mapped_column(nullable=False, default=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Message(Base):
     __tablename__ = "messages"
 
