@@ -1,19 +1,29 @@
 from __future__ import annotations
+
 import asyncio
 import logging
 import secrets
 from collections.abc import Callable
 from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from app.agent.engine import ConversationEngine
 from app.agent.templates import LANGUAGES
 from app.chat_tokens import hash_chat_token
-from app.models import Conversation, ConversationMeta, Message, NdrEvent, TimelineEvent
+from app.models import (
+    Conversation,
+    ConversationMeta,
+    Message,
+    NdrEvent,
+    Shipment,
+    TimelineEvent,
+)
 from app.tms.client import TMSClient
-from app.tms.sync import sync_ndr
+
 log = logging.getLogger(__name__)
+
 _REASON_MAP = {
     "ADDRESS_ISSUE": "wrong_address",
     "COD_NOT_READY": "cod_not_ready",
@@ -21,6 +31,8 @@ _REASON_MAP = {
     "CUSTOMER_REFUSED": "refused",
     "FUTURE_DELIVERY_REQUESTED": "future_delivery",
 }
+
+
 def _event_metadata(payload: dict[str, Any]) -> tuple[str, str, str]:
     raw_reason = str(
         payload.get("reason_code")
@@ -47,6 +59,48 @@ def _event_metadata(payload: dict[str, Any]) -> tuple[str, str, str]:
     )
     brand = str(payload.get("brand") or payload.get("brand_name") or "Dellivery")
     return failure_reason, language, brand
+
+
+def _insert_ndr_events(events: list[dict[str, Any]], db: Session) -> int:
+    inserted = 0
+    seen_ids: set[str] = set()
+    shipments: dict[str, Shipment] = {}
+
+    for event in events:
+        event_id = (
+            event.get("ndr_id")
+            or event.get("id")
+            or event.get("event_id")
+            or event.get("awb")
+        )
+        if event_id is None or str(event_id).strip() == "":
+            raise ValueError(
+                f"TMS NDR event is missing its id (keys: {sorted(event.keys())})"
+            )
+
+        event_id = str(event_id)
+        if event_id in seen_ids or db.get(NdrEvent, event_id) is not None:
+            continue
+        seen_ids.add(event_id)
+
+        awb_value = event.get("awb")
+        awb = None if awb_value is None else str(awb_value)
+        db.add(NdrEvent(event_id=event_id, awb=awb, payload=dict(event)))
+
+        if awb:
+            shipment = shipments.get(awb) or db.get(Shipment, awb)
+            if shipment is None:
+                shipment = Shipment(awb=awb)
+                db.add(shipment)
+            shipments[awb] = shipment
+            if event.get("status") is not None:
+                shipment.status = str(event["status"])
+        inserted += 1
+
+    db.commit()
+    return inserted
+
+
 def create_conversations_for_unhandled_ndrs(db: Session) -> int:
     existing_awbs = set(
         db.scalars(select(Conversation.awb).where(Conversation.awb.is_not(None))).all()
@@ -119,15 +173,25 @@ def create_conversations_for_unhandled_ndrs(db: Session) -> int:
         existing_awbs.add(event.awb)
         created += 1
     return created
+
+
 async def poll_ndr_once(
     client: TMSClient,
     session_factory: sessionmaker[Session],
 ) -> tuple[int, int]:
+    # Fetch from TMS first without holding a DB connection open
+    events = [event async for event in client.iter_ndr(status="open")]
+
     with session_factory() as db:
-        inserted = await sync_ndr(client, db)
-    with session_factory() as db:
+        try:
+            inserted = _insert_ndr_events(events, db)
+        except Exception:
+            db.rollback()
+            raise
         created = create_conversations_for_unhandled_ndrs(db)
     return inserted, created
+
+
 async def run_ndr_polling(
     client: TMSClient,
     session_factory: sessionmaker[Session],
