@@ -102,7 +102,7 @@ def test_confirm_before_address_write():
             self.calls = []
 
         async def check_pincode(self, pincode):
-            return {"serviceable": pincode == "411001"}
+            return {"serviceable": pincode == "411001", "city": "Pune"}
 
         async def update_address(self, *args, **kwargs):
             self.calls.append((args, kwargs))

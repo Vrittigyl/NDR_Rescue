@@ -21,7 +21,7 @@ class FakeTMS:
         return {"status": "out_for_delivery"}
 
     async def check_pincode(self, pincode):
-        return {"serviceable": pincode == "411001"}
+        return {"serviceable": pincode == "411001", "city": "Pune"}
 
     async def reattempt(self, *args, **kwargs):
         self.calls.append(("reattempt", args, kwargs))
@@ -143,7 +143,11 @@ def test_write_timeline_entries(fake_tms, text, timeline_type):
     from app.db import SessionLocal
 
     with SessionLocal() as db:
-        event = db.execute(
-            select(TimelineEvent).where(TimelineEvent.event_type == timeline_type)
-        ).scalars().first()
+        event = (
+            db.execute(
+                select(TimelineEvent).where(TimelineEvent.event_type == timeline_type)
+            )
+            .scalars()
+            .first()
+        )
         assert event is not None
