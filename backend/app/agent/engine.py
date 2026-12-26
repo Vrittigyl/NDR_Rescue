@@ -95,8 +95,18 @@ class ConversationEngine:
         parsed = rules
         if rules.intent == "unknown" and self.llm is not None:
             llm_result = await self.llm.parse(raw)
+            print(f"[ENGINE:LLM] result={llm_result}")
             if llm_result is not None:
-                parsed = llm_result
+                parsed = llm_result.model_copy(
+                update={
+                    "date": llm_result.date or rules.date,
+                    "slot": llm_result.slot or rules.slot,
+                    "pincode": llm_result.pincode or rules.pincode,
+                    "city": llm_result.city or rules.city,
+                    "line1": llm_result.line1 or rules.line1,
+                    "landmark": llm_result.landmark or rules.landmark,
+                }
+            )
         else:
             print(f"[ENGINE:LLM] skipped (rules.intent={rules.intent!r}, llm_is_none={self.llm is None})")
         language = parsed.language or self.context.language
@@ -201,11 +211,29 @@ class ConversationEngine:
             self.context.pending["slot"] = parsed.slot
         date_value = self.context.pending.get("date")
         slot = self.context.pending.get("slot")
-        if not date_value or not slot:
+        if not date_value and not slot:
             self.context.pending_action = "slot"
             self.context.state = ConversationState.COLLECTING
             return AgentReply(
                 get_template(language, "collect_slot"),
+                ConversationState.COLLECTING,
+                language,
+                "reschedule",
+            )
+        if not slot:
+            self.context.pending_action = "slot"
+            self.context.state = ConversationState.COLLECTING
+            return AgentReply(
+                get_template(language, "collect_time_slot"),  # e.g., "कौन सा समय स्लॉट उपयुक्त रहेगा — सुबह, दोपहर, या शाम?"
+                ConversationState.COLLECTING,
+                language,
+                "reschedule",
+            )
+        if not date_value:
+            self.context.pending_action = "slot"
+            self.context.state = ConversationState.COLLECTING
+            return AgentReply(
+                get_template(language, "collect_date"),  # e.g., "कौन सी तारीख उपयुक्त रहेगी? (आज से 3 दिन आगे, रविवार छोड़कर)"
                 ConversationState.COLLECTING,
                 language,
                 "reschedule",

@@ -12,7 +12,7 @@ STOP_WORDS = (
     "stop", "unsubscribe", "opt out", "optout",
     "band karo", "band kar do", "bandh karo", "band kar",
     "mat bhejo", "msg band", "message band",
-    "रोक", "बंद", "अनसब्सक्राइब",
+    "बंद करो", "बंद कर दो", "रोक दो", "रोको", "मैसेज बंद", "अनसब्सक्राइब",
     "நிறுத்து", "niruththu", "nirutthu",
 )
 YES_PATTERN = re.compile(
@@ -21,7 +21,7 @@ YES_PATTERN = re.compile(
 NO_PATTERN = re.compile(
     r"^(no|n|nope|nah|nahi|nahin|na|mat|नहीं|ना|இல்லை|illa|illai)(\s+(thanks|thank\s+you|bhai|ji))?$"
 )
-ABUSE_WORDS = ("stupid", "idiot", "bastard", "madarchod", "behenchod", "முட்டாள்")
+ABUSE_WORDS = ("stupid", "idiot", "bastard", "முட்டாள்", "pagal" , "bekaar" , "dimaag")
 
 def _matches_phrase(text: str, phrase: str) -> bool:
     p = phrase.lower()
@@ -105,7 +105,8 @@ def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
         intent = "rto"
     elif any(word in lower for word in ("refuse", "no delivery", "don't deliver", "मना", "மற")):
         intent = "refusal"
-
+    if intent == "unknown" and (parsed_date or slot):
+        intent = "reschedule"
     return ParsedConversation(
         language=_detect_language(raw),
         intent=intent,
@@ -125,6 +126,6 @@ def _detect_language(text: str) -> str:
     lowered = text.lower()
     if any(mark in lowered for mark in ("ku ", "la ", "nenga", "panna", "illa")):
         return "ta_latn"
-    if any(mark in lowered for mark in ("hai", "kar", "kya", "nahi", "kripya")):
+    if any(mark in lowered for mark in ("hai", "kar", "kya", "nahi", "kripya", "haan")):
         return "hinglish"
     return "en"

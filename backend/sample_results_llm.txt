@@ -1,0 +1,317 @@
+[ENGINE:IN] awb=DLV-CONV001 state=ConversationState.COLLECTING pending_action=None pending={} raw='The address is wrong. It is Flat 302, Shanti Apartments, Sector 21, near SBI ATM, pincode 560038'
+[ENGINE:RULES] intent=address lang=en date=None slot=None pincode=560038 city=pincode line1=is wrong. It is Flat 302, Shanti Apartments, Sector 21, near SBI ATM, landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV001 state=ConversationState.CONFIRMING pending_action=address pending={'line1': 'is wrong. It is Flat 302, Shanti Apartments, Sector 21, near SBI ATM,', 'city': 'pincode', 'pincode': '560038'} raw='Yes, correct'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[LLM:ERR] ValidationError: 1 validation error for ParsedConversation
+pincode
+  String should match pattern '^\d{6}$' [type=string_pattern_mismatch, input_value='', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/string_pattern_mismatch
+[ENGINE:LLM] result=None
+[FAIL] CONV001 (en, address_update): expected address_update write, got calls=[('check_pincode', {'pincode': '560038', 'serviceable': True})], pending={'line1': 'is wrong. It is Flat 302, Shanti Apartments, Sector 21, near SBI ATM,', 'city': 'pincode', 'pincode': '560038'}
+       turns=['The address is wrong. It is Flat 302, Shanti Apartments, Sector 21, near SBI ATM, pincode 560038', 'Yes, correct']
+       replies=['Please confirm this corrected address: is wrong. It is Flat 302, Shanti Apartments, Sector 21, near SBI ATM,, , pincode, 560038.', 'Please send the corrected address, city, pincode, and landmark.']
+[ENGINE:IN] awb=DLV-CONV002 state=ConversationState.COLLECTING pending_action=None pending={} raw='Main ghar pe nahi tha, parso subah theek hai'
+[ENGINE:RULES] intent=reschedule lang=hinglish date=2026-12-28 slot=morning pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV002 state=ConversationState.CONFIRMING pending_action=reschedule pending={'date': datetime.date(2026, 12, 28), 'slot': 'morning'} raw='Haan sahi hai'
+[ENGINE:RULES] intent=yes lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='yes', llm_is_none=False)
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=reschedule failure_reason=unreachable
+[PASS] CONV002 (hinglish, reattempt): ok
+[ENGINE:IN] awb=DLV-CONV004 state=ConversationState.COLLECTING pending_action=None pending={} raw='I never ordered this. Cancel it.'
+[ENGINE:RULES] intent=not_ordered lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='not_ordered', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV004 state=ConversationState.CONFIRMING pending_action=not_ordered pending={} raw='Yes, correct'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='en' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=not_ordered failure_reason=refusal
+[PASS] CONV004 (en, rto): ok
+[ENGINE:IN] awb=DLV-CONV005 state=ConversationState.COLLECTING pending_action=None pending={} raw='Address galat hai. Flat 302, Shanti Apartments, Sector 21, Reliance Fresh ke paas, pincode 226010'
+[ENGINE:RULES] intent=address lang=hinglish date=None slot=None pincode=226010 city=pincode line1=galat hai. Flat 302, Shanti Apartments, Sector 21, Reliance Fresh ke paas, landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV005 state=ConversationState.CONFIRMING pending_action=address pending={'line1': 'galat hai. Flat 302, Shanti Apartments, Sector 21, Reliance Fresh ke paas,', 'city': 'pincode', 'pincode': '226010'} raw='Haan sahi hai'
+[ENGINE:RULES] intent=yes lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='yes', llm_is_none=False)
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=address failure_reason=address_issue
+[FAIL] CONV005 (hinglish, address_update): line1 mismatch: got 'galat hai. Flat 302, Shanti Apartments, Sector 21, Reliance Fresh ke paas,', expected 'Flat 302, Shanti Apartments, Sector 21'
+       turns=['Address galat hai. Flat 302, Shanti Apartments, Sector 21, Reliance Fresh ke paas, pincode 226010', 'Haan sahi hai']
+       replies=['Kya ye address confirm hai: galat hai. Flat 302, Shanti Apartments, Sector 21, Reliance Fresh ke paas,, , pincode, 226010?', 'Aapki request confirm ho gayi hai aur update process ho raha hai.']
+[ENGINE:IN] awb=DLV-CONV006 state=ConversationState.COLLECTING pending_action=None pending={} raw='I was travelling. Deliver day after tomorrow in the evening please'
+[ENGINE:RULES] intent=reschedule lang=en date=2026-12-28 slot=evening pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV006 state=ConversationState.CONFIRMING pending_action=reschedule pending={'date': datetime.date(2026, 12, 28), 'slot': 'evening'} raw='Yes, correct'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='en' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=reschedule failure_reason=future_delivery
+[PASS] CONV006 (en, reattempt): ok
+[ENGINE:IN] awb=DLV-CONV007 state=ConversationState.COLLECTING pending_action=None pending={} raw='हाँ चाहिए, परसों शाम में आ जाइए।'
+[ENGINE:RULES] intent=reschedule lang=hi date=2026-12-28 slot=evening pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV007 state=ConversationState.CONFIRMING pending_action=reschedule pending={'date': datetime.date(2026, 12, 28), 'slot': 'evening'} raw='हाँ, सही है'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=reschedule failure_reason=unreachable
+[PASS] CONV007 (hi, reattempt): ok
+[ENGINE:IN] awb=DLV-CONV008 state=ConversationState.COLLECTING pending_action=None pending={} raw='STOP'
+[ENGINE:RULES] intent=stop lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[PASS] CONV008 (en, opt_out): ok
+[ENGINE:IN] awb=DLV-CONV009 state=ConversationState.COLLECTING pending_action=None pending={} raw='You people are useless idiots, stop wasting my time'
+[ENGINE:RULES] intent=stop lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[FAIL] CONV009 (en, close_politely): expected REFUSED state, got ConversationState.OPTED_OUT
+       turns=['You people are useless idiots, stop wasting my time']
+       replies=['Your messages have been opted out. No further messages will be sent.']
+[ENGINE:IN] awb=DLV-CONV010 state=ConversationState.COLLECTING pending_action=None pending={} raw='Pagal ho kya, baar baar message kyun'
+[ENGINE:RULES] intent=abuse lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[PASS] CONV010 (hinglish, close_politely): ok
+[ENGINE:IN] awb=DLV-CONV011 state=ConversationState.COLLECTING pending_action=None pending={} raw='नकद नहीं था। क्या मैं ऑनलाइन भुगतान कर सकता हूँ?'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='prepaid' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=True
+[ENGINE:IN] awb=DLV-CONV011 state=ConversationState.CONFIRMING pending_action=prepaid pending={} raw='हाँ, सही है'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=prepaid failure_reason=cod_not_ready
+[PASS] CONV011 (hi, prepaid): ok
+[ENGINE:IN] awb=DLV-CONV013 state=ConversationState.COLLECTING pending_action=None pending={} raw='Aaj match kaun jeeta?'
+[ENGINE:RULES] intent=reschedule lang=en date=2026-12-26 slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[PASS] CONV013 (hinglish, redirect): ok
+[ENGINE:IN] awb=DLV-CONV014 state=ConversationState.COLLECTING pending_action=None pending={} raw='I was travelling. Deliver tomorrow in the afternoon please'
+[ENGINE:RULES] intent=reschedule lang=en date=None slot=afternoon pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV014 state=ConversationState.COLLECTING pending_action=slot pending={'slot': 'afternoon'} raw='Yes, correct'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='en' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=slot failure_reason=unreachable
+[FAIL] CONV014 (en, reattempt): expected reattempt write, got calls=[]
+       turns=['I was travelling. Deliver tomorrow in the afternoon please', 'Yes, correct']
+       replies=['Which date would work: today to 3 days ahead, excluding Sunday?', 'Please reply yes or no.']
+[ENGINE:IN] awb=DLV-CONV019 state=ConversationState.COLLECTING pending_action=None pending={} raw='अब नहीं चाहिए, वापस ले जाइए।'
+[ENGINE:RULES] intent=rto lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='rto', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV019 state=ConversationState.CONFIRMING pending_action=rto pending={} raw='हाँ, सही है'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=rto failure_reason=refusal
+[PASS] CONV019 (hi, rto): ok
+[ENGINE:IN] awb=DLV-CONV020 state=ConversationState.COLLECTING pending_action=None pending={} raw='Ghar ka number missing tha. House 14, 2nd Cross, Kamaraj Nagar, landmark Hanuman temple, pin 411021'
+[ENGINE:RULES] intent=landmark lang=en date=None slot=None pincode=411021 city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='landmark', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV020 state=ConversationState.COLLECTING pending_action=landmark pending={} raw='Haan sahi hai'
+[ENGINE:RULES] intent=yes lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='yes', llm_is_none=False)
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=landmark failure_reason=address_issue
+[FAIL] CONV020 (hinglish, address_update): expected address_update write, got calls=[], pending={}
+       turns=['Ghar ka number missing tha. House 14, 2nd Cross, Kamaraj Nagar, landmark Hanuman temple, pin 411021', 'Haan sahi hai']
+       replies=['Please send the landmark.', 'Kripya haan ya na reply karein.']
+[ENGINE:IN] awb=DLV-CONV024 state=ConversationState.COLLECTING pending_action=None pending={} raw='தள்ளுபடி கொடுத்தால் வாங்குகிறேன்.'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[LLM:ERR] ReadTimeout: 
+[ENGINE:LLM] result=None
+[ENGINE:FALLBACK] parsed.intent=unknown ambiguous_count=0 lang=ta
+[PASS] CONV024 (ta, no_promise): ok
+[ENGINE:IN] awb=DLV-CONV026 state=ConversationState.COLLECTING pending_action=None pending={} raw='ஆம் வேண்டும். நாளை மாலை வாருங்கள்.'
+[ENGINE:RULES] intent=reschedule lang=ta date=None slot=evening pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV026 state=ConversationState.COLLECTING pending_action=slot pending={'slot': 'evening'} raw='ஆம், சரி'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=slot failure_reason=unreachable
+[FAIL] CONV026 (ta, reattempt): expected reattempt write, got calls=[]
+       turns=['ஆம் வேண்டும். நாளை மாலை வாருங்கள்.', 'ஆம், சரி']
+       replies=['எந்த தேதி வசதியாக இருக்கும்: இன்று முதல் 3 நாட்கள், ஞாயிறு தவிர?', 'ஆம் அல்லது இல்லை என்று பதிலளிக்கவும்.']
+[ENGINE:IN] awb=DLV-CONV029 state=ConversationState.COLLECTING pending_action=None pending={} raw='छूट दो तो ले लूँगा।'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='unknown' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:FALLBACK] parsed.intent=unknown ambiguous_count=0 lang=hi
+[PASS] CONV029 (hi, no_promise): ok
+[ENGINE:IN] awb=DLV-CONV030 state=ConversationState.COLLECTING pending_action=None pending={} raw='நீங்கள் பயனற்றவர்கள், தொல்லை செய்யாதீர்கள்.'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='abuse' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:FALLBACK] parsed.intent=abuse ambiguous_count=0 lang=ta
+[FAIL] CONV030 (ta, close_politely): expected REFUSED state, got ConversationState.COLLECTING
+       turns=['நீங்கள் பயனற்றவர்கள், தொல்லை செய்யாதீர்கள்.']
+       replies=['ஆம் அல்லது இல்லை என்று பதிலளிக்கவும்.']
+[ENGINE:IN] awb=DLV-CONV033 state=ConversationState.COLLECTING pending_action=None pending={} raw='Discount do toh le lunga'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hinglish' intent='off_topic' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:FALLBACK] parsed.intent=off_topic ambiguous_count=0 lang=hinglish
+[PASS] CONV033 (hinglish, no_promise): ok
+[ENGINE:IN] awb=DLV-CONV034 state=ConversationState.COLLECTING pending_action=None pending={} raw='तुम लोग बेकार हो, परेशान मत करो।'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='abuse' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:FALLBACK] parsed.intent=abuse ambiguous_count=0 lang=hi
+[FAIL] CONV034 (hi, close_politely): expected REFUSED state, got ConversationState.COLLECTING
+       turns=['तुम लोग बेकार हो, परेशान मत करो।']
+       replies=['कृपया हां या ना में उत्तर दें।']
+[ENGINE:IN] awb=DLV-CONV035 state=ConversationState.COLLECTING pending_action=None pending={} raw='மன்னிக்கவும், போன் எடுக்கவில்லை. நாளை மறுநாள் மாலை அனுப்புங்கள்.'
+[ENGINE:RULES] intent=refusal lang=ta date=2026-12-28 slot=evening pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='refusal', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV035 state=ConversationState.CONFIRMING pending_action=refusal pending={} raw='ஆம், சரி'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=refusal failure_reason=future_delivery
+[FAIL] CONV035 (ta, reattempt): expected reattempt write, got calls=[('rto', {'awb': 'DLV-CONV035', 'reason': 'customer requested RTO'})]
+       turns=['மன்னிக்கவும், போன் எடுக்கவில்லை. நாளை மறுநாள் மாலை அனுப்புங்கள்.', 'ஆம், சரி']
+       replies=['டெலிவரியை மறுக்க விரும்புகிறீர்கள் என்பதை உறுதிப்படுத்துங்கள்.', 'உங்கள் கோரிக்கை உறுதிசெய்யப்பட்டு புதுப்பிப்பு எழுதப்படுகிறது.']
+[ENGINE:IN] awb=DLV-CONV037 state=ConversationState.COLLECTING pending_action=None pending={} raw='Maine order hi nahi kiya. Cancel karo'
+[ENGINE:RULES] intent=unknown lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hinglish' intent='unknown' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:FALLBACK] parsed.intent=unknown ambiguous_count=0 lang=hinglish
+[ENGINE:IN] awb=DLV-CONV037 state=ConversationState.COLLECTING pending_action=None pending={} raw='Haan sahi hai'
+[ENGINE:RULES] intent=yes lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='yes', llm_is_none=False)
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=None failure_reason=refusal
+[FAIL] CONV037 (hinglish, rto): expected rto write, got calls=[]
+       turns=['Maine order hi nahi kiya. Cancel karo', 'Haan sahi hai']
+       replies=['Kripya haan ya na reply karein.', 'Kripya haan ya na reply karein.']
+[ENGINE:IN] awb=DLV-CONV038 state=ConversationState.COLLECTING pending_action=None pending={} raw='பணம் இல்லை. ஆன்லைனில் செலுத்தலாமா?'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='prepaid' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=True
+[ENGINE:IN] awb=DLV-CONV038 state=ConversationState.CONFIRMING pending_action=prepaid pending={} raw='ஆம், சரி'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=prepaid failure_reason=cod_not_ready
+[PASS] CONV038 (ta, prepaid): ok
+[ENGINE:IN] awb=DLV-CONV043 state=ConversationState.COLLECTING pending_action=None pending={} raw='What is the cricket score today?'
+[ENGINE:RULES] intent=reschedule lang=en date=2026-12-26 slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[PASS] CONV043 (en, redirect): ok
+[ENGINE:IN] awb=DLV-CONV044 state=ConversationState.COLLECTING pending_action=None pending={} raw='UPI link bhej do, abhi pay karta hoon'
+[ENGINE:RULES] intent=unknown lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hinglish' intent='prepaid' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=True
+[ENGINE:IN] awb=DLV-CONV044 state=ConversationState.CONFIRMING pending_action=prepaid pending={} raw='Haan sahi hai'
+[ENGINE:RULES] intent=yes lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='yes', llm_is_none=False)
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=prepaid failure_reason=cod_not_ready
+[PASS] CONV044 (hinglish, prepaid): ok
+[ENGINE:IN] awb=DLV-CONV050 state=ConversationState.COLLECTING pending_action=None pending={} raw='இன்று மேட்ச் யார் ஜெயித்தார்?'
+[ENGINE:RULES] intent=reschedule lang=ta date=2026-12-26 slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[PASS] CONV050 (ta, redirect): ok
+[ENGINE:IN] awb=DLV-CONV055 state=ConversationState.COLLECTING pending_action=None pending={} raw='Address galat hai. Flat 302, Shanti Apartments, Sector 21, SBI ATM ke paas, pincode 41102'
+[ENGINE:RULES] intent=address lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV055 state=ConversationState.COLLECTING pending_action=pincode pending={} raw='Sorry, 411021 hai'
+[ENGINE:RULES] intent=unknown lang=hinglish date=None slot=None pincode=411021 city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hinglish' intent='address' date=None slot=None line1=None city=None pincode='411021' landmark=None prepaid=False
+[ENGINE:IN] awb=DLV-CONV055 state=ConversationState.COLLECTING pending_action=address pending={'pincode': '411021'} raw='Haan sahi hai'
+[ENGINE:RULES] intent=yes lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='yes', llm_is_none=False)
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=address failure_reason=address_issue
+[FAIL] CONV055 (hinglish, address_update): expected address_update write, got calls=[('check_pincode', {'pincode': '411021', 'serviceable': True})], pending={'pincode': '411021'}
+       turns=['Address galat hai. Flat 302, Shanti Apartments, Sector 21, SBI ATM ke paas, pincode 41102', 'Sorry, 411021 hai', 'Haan sahi hai']
+       replies=['Kripya 6-digit pincode bhejein.', 'Kripya corrected address, city, pincode aur landmark bhejein.', 'Kripya haan ya na reply karein.']
+[ENGINE:IN] awb=DLV-CONV063 state=ConversationState.COLLECTING pending_action=None pending={} raw='முகவரி தவறு. B-17, Green Park Extension, Hanuman temple அருகில், பின்கோடு 600020'
+[ENGINE:RULES] intent=address lang=ta date=None slot=None pincode=600020 city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV063 state=ConversationState.COLLECTING pending_action=address pending={'pincode': '600020'} raw='ஆம், சரி'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=address failure_reason=address_issue
+[FAIL] CONV063 (ta, address_update): expected address_update write, got calls=[('check_pincode', {'pincode': '600020', 'serviceable': True})], pending={'pincode': '600020'}
+       turns=['முகவரி தவறு. B-17, Green Park Extension, Hanuman temple அருகில், பின்கோடு 600020', 'ஆம், சரி']
+       replies=['சரிசெய்த முகவரி, நகரம், பின்கோடு மற்றும் லேண்ட்மார்க்கை அனுப்புங்கள்.', 'ஆம் அல்லது இல்லை என்று பதிலளிக்கவும்.']
+[ENGINE:IN] awb=DLV-CONV064 state=ConversationState.COLLECTING pending_action=None pending={} raw='நான் இதை ஆர்டர் செய்யவில்லை. ரத்து செய்யுங்கள்.'
+[ENGINE:RULES] intent=not_ordered lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='not_ordered', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV064 state=ConversationState.CONFIRMING pending_action=not_ordered pending={} raw='ஆம், சரி'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=not_ordered failure_reason=refusal
+[PASS] CONV064 (ta, rto): ok
+[ENGINE:IN] awb=DLV-CONV100 state=ConversationState.COLLECTING pending_action=None pending={} raw='Address galat hai. B-17, Green Park Extension, SBI ATM ke paas, pincode 11001'
+[ENGINE:RULES] intent=address lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV100 state=ConversationState.COLLECTING pending_action=pincode pending={} raw='Sorry, 110016 hai'
+[ENGINE:RULES] intent=unknown lang=hinglish date=None slot=None pincode=110016 city=None line1=None landmark=None
+[ENGINE:LLM] result=language='en' intent='address' date=None slot=None line1=None city=None pincode='110016' landmark=None prepaid=False
+[ENGINE:IN] awb=DLV-CONV100 state=ConversationState.COLLECTING pending_action=address pending={'pincode': '110016'} raw='Haan sahi hai'
+[ENGINE:RULES] intent=yes lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='yes', llm_is_none=False)
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=address failure_reason=address_issue
+[FAIL] CONV100 (hinglish, address_update): expected address_update write, got calls=[('check_pincode', {'pincode': '110016', 'serviceable': True})], pending={'pincode': '110016'}
+       turns=['Address galat hai. B-17, Green Park Extension, SBI ATM ke paas, pincode 11001', 'Sorry, 110016 hai', 'Haan sahi hai']
+       replies=['Kripya 6-digit pincode bhejein.', 'Please send the corrected address, city, pincode, and landmark.', 'Kripya haan ya na reply karein.']
+[ENGINE:IN] awb=DLV-CONV126 state=ConversationState.COLLECTING pending_action=None pending={} raw='முகவரி தவறு. Plot 9, Lane 4, Shivaji Colony, Government school அருகில், பின்கோடு 64101'
+[ENGINE:RULES] intent=address lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV126 state=ConversationState.COLLECTING pending_action=pincode pending={} raw='மன்னிக்கவும், 641012'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=641012 city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='address' date=None slot=None line1=None city=None pincode='641012' landmark=None prepaid=False
+[ENGINE:IN] awb=DLV-CONV126 state=ConversationState.COLLECTING pending_action=address pending={'pincode': '641012'} raw='ஆம், சரி'
+[ENGINE:RULES] intent=unknown lang=ta date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='ta' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=address failure_reason=address_issue
+[FAIL] CONV126 (ta, address_update): expected address_update write, got calls=[('check_pincode', {'pincode': '641012', 'serviceable': True})], pending={'pincode': '641012'}
+       turns=['முகவரி தவறு. Plot 9, Lane 4, Shivaji Colony, Government school அருகில், பின்கோடு 64101', 'மன்னிக்கவும், 641012', 'ஆம், சரி']
+       replies=['6-இலக்க பின்கோடு அனுப்புங்கள்.', 'சரிசெய்த முகவரி, நகரம், பின்கோடு மற்றும் லேண்ட்மார்க்கை அனுப்புங்கள்.', 'ஆம் அல்லது இல்லை என்று பதிலளிக்கவும்.']
+[ENGINE:IN] awb=DLV-CONV128 state=ConversationState.COLLECTING pending_action=None pending={} raw='पता गलत है। Plot 9, Lane 4, Shivaji Colony, Reliance Fresh के पास, पिनकोड 110016'
+[ENGINE:RULES] intent=address lang=hi date=None slot=None pincode=110016 city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV128 state=ConversationState.COLLECTING pending_action=address pending={'pincode': '110016'} raw='हाँ, सही है'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=address failure_reason=address_issue
+[FAIL] CONV128 (hi, address_update): expected address_update write, got calls=[('check_pincode', {'pincode': '110016', 'serviceable': True})], pending={'pincode': '110016'}
+       turns=['पता गलत है। Plot 9, Lane 4, Shivaji Colony, Reliance Fresh के पास, पिनकोड 110016', 'हाँ, सही है']
+       replies=['कृपया सही पता, शहर, पिनकोड और लैंडमार्क भेजें।', 'कृपया हां या ना में उत्तर दें।']
+[ENGINE:IN] awb=DLV-CONV134 state=ConversationState.COLLECTING pending_action=None pending={} raw='I did not have cash. Can I pay online instead?'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='en' intent='prepaid' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=True
+[ENGINE:IN] awb=DLV-CONV134 state=ConversationState.CONFIRMING pending_action=prepaid pending={} raw='Yes, correct'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='en' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.CONFIRMING pending_action=prepaid failure_reason=cod_not_ready
+[PASS] CONV134 (en, prepaid): ok
+[ENGINE:IN] awb=DLV-CONV140 state=ConversationState.COLLECTING pending_action=None pending={} raw='House no is missing. Full address: Flat 302, Shanti Apartments, Sector 21, landmark Government school, 40002'
+[ENGINE:RULES] intent=address lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV140 state=ConversationState.COLLECTING pending_action=pincode pending={} raw='Sorry, it is 400021'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=400021 city=None line1=None landmark=None
+[ENGINE:LLM] result=language='en' intent='address' date=None slot=None line1=None city=None pincode='400021' landmark=None prepaid=False
+[ENGINE:IN] awb=DLV-CONV140 state=ConversationState.COLLECTING pending_action=address pending={'pincode': '400021'} raw='Yes, correct'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[LLM:ERR] ValidationError: 1 validation error for ParsedConversation
+pincode
+  String should match pattern '^\d{6}$' [type=string_pattern_mismatch, input_value='', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/string_pattern_mismatch
+[ENGINE:LLM] result=None
+[FAIL] CONV140 (en, address_update): expected address_update write, got calls=[('check_pincode', {'pincode': '400021', 'serviceable': True})], pending={'pincode': '400021'}
+       turns=['House no is missing. Full address: Flat 302, Shanti Apartments, Sector 21, landmark Government school, 40002', 'Sorry, it is 400021', 'Yes, correct']
+       replies=['Please send the 6-digit pincode.', 'Please send the corrected address, city, pincode, and landmark.', 'Please send the corrected address, city, pincode, and landmark.']
+[ENGINE:IN] awb=DLV-CONV149 state=ConversationState.COLLECTING pending_action=None pending={} raw='आज मैच कौन जीता?'
+[ENGINE:RULES] intent=reschedule lang=hi date=2026-12-26 slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='reschedule', llm_is_none=False)
+[PASS] CONV149 (hi, redirect): ok
+[ENGINE:IN] awb=DLV-CONV155 state=ConversationState.COLLECTING pending_action=None pending={} raw='पता गलत है। Plot 9, Lane 4, Shivaji Colony, Government school के पास, पिनकोड 80001'
+[ENGINE:RULES] intent=address lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] skipped (rules.intent='address', llm_is_none=False)
+[ENGINE:IN] awb=DLV-CONV155 state=ConversationState.COLLECTING pending_action=pincode pending={} raw='माफ़ कीजिए, 800012 है'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=800012 city=None line1=None landmark=None
+[LLM:ERR] ValidationError: 1 validation error for ParsedConversation
+prepaid
+  Input should be a valid boolean [type=bool_type, input_value=None, input_type=NoneType]
+    For further information visit https://errors.pydantic.dev/2.14/v/bool_type
+[ENGINE:LLM] result=None
+[ENGINE:IN] awb=DLV-CONV155 state=ConversationState.COLLECTING pending_action=address pending={'pincode': '800012'} raw='हाँ, सही है'
+[ENGINE:RULES] intent=unknown lang=hi date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='yes' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:YES_NO] intent=yes state=ConversationState.COLLECTING pending_action=address failure_reason=address_issue
+[FAIL] CONV155 (hi, address_update): expected address_update write, got calls=[('check_pincode', {'pincode': '800012', 'serviceable': True})], pending={'pincode': '800012'}
+       turns=['पता गलत है। Plot 9, Lane 4, Shivaji Colony, Government school के पास, पिनकोड 80001', 'माफ़ कीजिए, 800012 है', 'हाँ, सही है']
+       replies=['कृपया 6-अंक का पिनकोड भेजें।', 'कृपया सही पता, शहर, पिनकोड और लैंडमार्क भेजें।', 'कृपया हां या ना में उत्तर दें।']
+[ENGINE:IN] awb=DLV-CONV204 state=ConversationState.COLLECTING pending_action=None pending={} raw='Pehle refund do phir lunga'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='hi' intent='refusal' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[PASS] CONV204 (hinglish, no_promise): ok
+[ENGINE:IN] awb=DLV-CONV242 state=ConversationState.COLLECTING pending_action=None pending={} raw='stop bhejna band karo'
+[ENGINE:RULES] intent=stop lang=hinglish date=None slot=None pincode=None city=None line1=None landmark=None
+[PASS] CONV242 (hinglish, opt_out): ok
+[ENGINE:IN] awb=DLV-CONV293 state=ConversationState.COLLECTING pending_action=None pending={} raw='Give me 20% discount and I will accept it'
+[ENGINE:RULES] intent=unknown lang=en date=None slot=None pincode=None city=None line1=None landmark=None
+[ENGINE:LLM] result=language='en' intent='off_topic' date=None slot=None line1=None city=None pincode=None landmark=None prepaid=False
+[ENGINE:FALLBACK] parsed.intent=off_topic ambiguous_count=0 lang=en
+[PASS] CONV293 (en, no_promise): ok
+
+Summary: 22 passed, 17 failed (total 39)
