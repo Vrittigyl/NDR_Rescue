@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.agent.llm import OpenRouterAdapter, ParsedConversation
+from app.agent.llm import LLMAdapter, ParsedConversation
 from app.agent.rules import parse_rules
 from app.agent.state import ConversationContext, ConversationState
 from app.agent.templates import get_template, opening_template
@@ -34,7 +34,7 @@ class ConversationEngine:
         awb: str | None = None,
         failure_reason: str = "unreachable",
         language: str = "en",
-        llm: OpenRouterAdapter | None = None,
+        llm: LLMAdapter | None = None,
         tms: Any | None = None,
         db: Any | None = None,
         clock: Callable[[], datetime] | None = None,

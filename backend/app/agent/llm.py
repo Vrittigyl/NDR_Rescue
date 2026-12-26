@@ -71,7 +71,7 @@ def validate_llm_json(payload: str | dict) -> ParsedConversation:
     return parsed
 
 
-class OpenRouterAdapter:
+class LLMAdapter:
     def __init__(
         self,
         api_key: str | None = None,
@@ -81,14 +81,12 @@ class OpenRouterAdapter:
         timeout: float = 8.0,
     ) -> None:
         self.api_key = (
-            api_key if api_key is not None else os.getenv("OPENROUTER_API_KEY")
+            api_key if api_key is not None else os.getenv("GROQ_API_KEY")
         )
-        self.model = model or os.getenv(
-            "OPENROUTER_MODEL", "google/gemma-4-26b-a4b-it:free"
-        )
+        self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
         self.masker = masker
         self._http = httpx.AsyncClient(
-            base_url="https://openrouter.ai/api/v1",
+            base_url="https://api.groq.com/openai/v1",
             timeout=timeout,
             transport=transport,
             headers={"Authorization": f"Bearer {self.api_key}"} if self.api_key else {},
@@ -99,6 +97,7 @@ class OpenRouterAdapter:
 
     async def parse(self, text: str) -> ParsedConversation | None:
         if not self.api_key:
+            print("[LLM:SKIP] GROQ_API_KEY is missing")
             return None
         masked = self.masker.mask(text)
         system = (
@@ -120,24 +119,22 @@ class OpenRouterAdapter:
             response = await self._http.post(
                 "/chat/completions",
                 json={
-                    "models": [
-                        self.model,
-                        "nvidia/nemotron-3.5-lightning:free",
-                        "google/gemma-4-31b-it:free",
-                    ],
+                    "model": self.model,
                     "messages": [
                         {"role": "system", "content": system},
                         {"role": "user", "content": masked},
                     ],
                     "response_format": {"type": "json_object"},
                     "temperature": 0,
-                    "max_tokens": 120,
+                    "max_tokens": 400,
                 },
             )
             elapsed = time.perf_counter() - t0
             print(f"[LLM:TIME] {elapsed:.2f}s status={response.status_code}")
             if response.is_error:
-                print(f"[LLM:HTTP_ERR] status={response.status_code}")
+                print(
+                    f"[LLM:HTTP_ERR] status={response.status_code} body={response.text[:300]}"
+                )
                 return None
             content = response.json()["choices"][0]["message"]["content"]
             if not isinstance(content, str):
@@ -156,5 +153,6 @@ class OpenRouterAdapter:
             return None
 
 
-LLMAdapter = OpenRouterAdapter
-OpenRouterLLM = OpenRouterAdapter
+LLMAdapter = LLMAdapter
+LLMAdapter = LLMAdapter
+GroqLLM = LLMAdapter

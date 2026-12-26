@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.agent.engine import ConversationEngine
-from app.agent.llm import OpenRouterAdapter
+from app.agent.llm import LLMAdapter
 from app.agent.state import ConversationState
 from app.db import get_db
 from app.models import Conversation, Message
@@ -84,7 +84,7 @@ def _restore_engine(
     engine = ConversationEngine(
         awb=conversation.awb,
         language=conversation.language,
-        llm=OpenRouterAdapter(),
+        llm=LLMAdapter(),
         tms=tms,
         db=db,
     )
@@ -166,7 +166,7 @@ async def create_conversation(
         awb=body.awb,
         failure_reason=failure_reason,
         language=language,
-        llm=OpenRouterAdapter(),
+        llm=LLMAdapter(),
         tms=tms,
         db=db,
     )

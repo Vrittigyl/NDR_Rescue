@@ -14,9 +14,16 @@ async def sync_ndr(client: TMSClient, session: Session, status: str = "open") ->
     shipments: dict[str, Shipment] = {}
     try:
         async for event in client.iter_ndr(status=status):
-            event_id = event.get("id")
-            if event_id is None or str(event_id) == "":
-                raise ValueError("TMS NDR event is missing its id")
+            event_id = (
+                event.get("ndr_id")
+                or event.get("id")
+                or event.get("event_id")
+                or event.get("awb")
+            )
+            if event_id is None or str(event_id).strip() == "":
+                raise ValueError(
+                    f"TMS NDR event is missing its id (keys: {sorted(event.keys())})"
+                )
 
             event_id = str(event_id)
             if event_id in seen_ids or session.get(NdrEvent, event_id) is not None:

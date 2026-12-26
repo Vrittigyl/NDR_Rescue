@@ -337,8 +337,8 @@ function OpsConsole() {
         <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {cards.map((card) => <article key={card.key} title={metrics?.definitions[card.key]} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-xs font-medium text-slate-500 sm:text-sm">{card.title}<span className="ml-1 cursor-help text-slate-400" aria-label={metrics?.definitions[card.key]}>ⓘ</span></p><p className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{card.value}</p><p className="mt-1 hidden text-xs leading-5 text-slate-400 xl:block">{metrics?.definitions[card.key]}</p></article>)}
         </section>
-        <section className="grid min-h-[620px] gap-4 xl:grid-cols-[minmax(330px,0.82fr)_minmax(0,1.8fr)]">
-          <aside className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <section className="grid gap-4 xl:h-[calc(100vh-220px)] xl:min-h-[580px] xl:grid-cols-[minmax(330px,0.82fr)_minmax(0,1.8fr)]">
+          <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm max-xl:max-h-[480px]">
             <div className="border-b border-slate-100 p-4">
               <div className="flex items-center justify-between"><h2 className="font-semibold">Conversations</h2><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">{conversations.length} active</span></div>
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -357,7 +357,7 @@ function OpsConsole() {
               </button>)}
             </div>
           </aside>
-          <section className="flex min-h-[520px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm max-xl:min-h-[520px]">
             {detail ? <>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
                 <div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">Shipment {detail.awb ?? `#${detail.id}`}</h2><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">{titleCase(detail.reason)}</span></div><p className="mt-1 text-xs text-slate-500">{detail.brand} · {detail.language.toUpperCase()} · Opened {dateLabel(detail.created_at)}</p></div>

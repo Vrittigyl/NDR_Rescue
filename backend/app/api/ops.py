@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import hmac
 import os
 import secrets
@@ -14,8 +13,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.engine import ConversationEngine
-from app.agent.llm import OpenRouterAdapter
+from app.agent.llm import LLMAdapter
 from app.agent.state import ConversationState
+from app.chat_tokens import hash_chat_token
 from app.db import get_db
 from app.models import (
     Conversation,
@@ -35,10 +35,6 @@ RESOLVED_STATES = {
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
-
-
-def _token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _meta(db: Session, conversation: Conversation) -> ConversationMeta:
@@ -85,7 +81,7 @@ def _restore_engine(conversation: Conversation, db: Session) -> ConversationEngi
     engine = ConversationEngine(
         awb=conversation.awb,
         language=conversation.language,
-        llm=OpenRouterAdapter(),
+        llm=LLMAdapter(),
         tms=_DemoTMS() if _meta(db, conversation).is_demo else None,
         db=db,
     )
@@ -355,43 +351,88 @@ def ops_reply(
     }
 
 
+RESCUE_EVENT_TYPES = {
+    "reattempt",
+    "reattempt_scheduled",
+    "address_updated",
+    "update_address",
+    "set_prepaid",
+    "prepaid_switched",
+}
+RTO_EVENT_TYPES = {"rto", "rto_confirmed", "confirm_rto"}
+
+
 @ops_router.get("/metrics")
 def get_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
     conversations = db.scalars(select(Conversation)).all()
     contacted = len(conversations)
     resolved = [item for item in conversations if item.state in RESOLVED_STATES]
-    rescued = sum(item.state == ConversationState.WRITTEN.value for item in conversations)
+
+    # Batch-fetch meta & timeline events to avoid N+1 queries
+    awbs = {item.awb for item in conversations if item.awb}
+    events_by_awb: dict[str, set[str]] = {}
+    if awbs:
+        for ev in db.scalars(
+            select(TimelineEvent).where(TimelineEvent.awb.in_(awbs))
+        ).all():
+            events_by_awb.setdefault(ev.awb, set()).add(ev.event_type.lower())
+
+    rescued = 0
+    rto_count = 0
     resolve_times: list[float] = []
-    for conversation in resolved:
+
+    for conversation in conversations:
         meta = db.get(ConversationMeta, conversation.id)
-        resolved_at = meta.resolved_at if meta and meta.resolved_at else None
-        if resolved_at is None:
-            last_message = db.scalar(
-                select(Message)
-                .where(Message.conversation_id == conversation.id)
-                .order_by(Message.created_at.desc(), Message.id.desc())
-                .limit(1)
+        ev_types = events_by_awb.get(conversation.awb or "", set())
+
+        # Count as rescued only if a delivery-saving write occurred (never RTO)
+        if conversation.state == ConversationState.WRITTEN.value:
+            is_rto = bool(ev_types & RTO_EVENT_TYPES) or (
+                getattr(meta, "outcome", None) == "rto"
             )
-            resolved_at = last_message.created_at if last_message else None
-        if resolved_at and conversation.created_at:
-            resolve_times.append(
-                max(0.0, (resolved_at - conversation.created_at).total_seconds())
+            is_rescue = bool(ev_types & RESCUE_EVENT_TYPES) or (
+                getattr(meta, "outcome", None)
+                in {"reattempt", "address_updated", "prepaid_switch"}
             )
+            if is_rto:
+                rto_count += 1
+            elif is_rescue:
+                rescued += 1
+
+        # Time to resolve for completed conversations
+        if conversation.state in RESOLVED_STATES:
+            resolved_at = meta.resolved_at if meta and meta.resolved_at else None
+            if resolved_at is None:
+                last_message = db.scalar(
+                    select(Message)
+                    .where(Message.conversation_id == conversation.id)
+                    .order_by(Message.created_at.desc(), Message.id.desc())
+                    .limit(1)
+                )
+                resolved_at = last_message.created_at if last_message else None
+            if resolved_at and conversation.created_at:
+                resolve_times.append(
+                    max(0.0, (resolved_at - conversation.created_at).total_seconds())
+                )
+
     definitions = {
         "contacted": "Total conversations opened and recorded in the system.",
         "resolved": "Conversations in a completed state: written, closed, opted out, or refused.",
-        "rescued_pct": "Conversations with a successful delivery update (written) divided by contacted.",
-        "median_time_to_resolve_sec": "Median elapsed seconds from opening to the last recorded message of resolved conversations.",
+        "rescued_pct": "Conversations with a delivery-saving update (reattempt, address update, or prepaid switch) divided by contacted. Excludes RTOs.",
+        "rto_count": "Conversations that resulted in a confirmed return-to-origin (RTO).",
+        "median_time_to_resolve_sec": "Median elapsed seconds from opening to resolution of completed conversations.",
     }
     return {
         "contacted": contacted,
         "resolved": len(resolved),
+        "rescued": rescued,
+        "rto_count": rto_count,
         "rescued_pct": round(rescued * 100 / contacted, 1) if contacted else 0,
-        "median_time_to_resolve_sec": round(median(resolve_times), 1) if resolve_times else None,
+        "median_time_to_resolve_sec": (
+            round(median(resolve_times), 1) if resolve_times else None
+        ),
         "definitions": definitions,
     }
-
-
 @ops_router.post("/demo/start")
 def start_demo(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
     demo_id = secrets.token_hex(8)
@@ -414,7 +455,7 @@ def start_demo(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
     db.flush()
     meta = ConversationMeta(
         conversation_id=conversation.id,
-        chat_token_hash=_token_hash(token),
+        chat_token_hash=hash_chat_token(token),
         failure_reason="unreachable",
         brand="Dellivery",
         is_demo=True,
@@ -424,7 +465,7 @@ def start_demo(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
         awb=awb,
         failure_reason="unreachable",
         language="en",
-        llm=OpenRouterAdapter(),
+        llm=LLMAdapter(),
         tms=_DemoTMS(),
         db=db,
     )
@@ -449,7 +490,7 @@ def start_demo(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
 @chat_router.get("/{token}")
 def get_customer_chat(token: str, db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
     meta = db.scalar(
-        select(ConversationMeta).where(ConversationMeta.chat_token_hash == _token_hash(token))
+        select(ConversationMeta).where(ConversationMeta.chat_token_hash == hash_chat_token(token))
     )
     if meta is None:
         raise HTTPException(status_code=404, detail="Chat not found")
@@ -484,7 +525,7 @@ async def customer_message(
     db: Session = Depends(get_db),  # noqa: B008
 ) -> dict[str, list[dict[str, str]]]:
     meta = db.scalar(
-        select(ConversationMeta).where(ConversationMeta.chat_token_hash == _token_hash(token))
+        select(ConversationMeta).where(ConversationMeta.chat_token_hash == hash_chat_token(token))
     )
     if meta is None:
         raise HTTPException(status_code=404, detail="Chat not found")
