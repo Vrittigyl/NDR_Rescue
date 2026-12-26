@@ -2,73 +2,313 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timedelta
+from unicodedata import category, digit
 from zoneinfo import ZoneInfo
 
 from app.agent.llm import ParsedConversation
 
 IST = ZoneInfo("Asia/Kolkata")
 
-STOP_WORDS = (
-    "stop", "unsubscribe", "opt out", "optout",
-    "band karo", "band kar do", "bandh karo", "band kar",
-    "mat bhejo", "msg band", "message band",
-    "बंद करो", "बंद कर दो", "रोक दो", "रोको", "मैसेज बंद", "अनसब्सक्राइब",
-    "நிறுத்து", "niruththu", "nirutthu",
+_OPT_OUT_PHRASES = (
+    "unsubscribe",
+    "opt out",
+    "optout",
+    "stop messaging me",
+    "stop sending messages",
+    "stop texting me",
+    "do not contact me",
+    "don't contact me",
+    "dont contact me",
+    "stop messaging",
+    "stop contacting me",
+    "do not message",
+    "dont message",
+    "don't message",
+    "do not text",
+    "dont text",
+    "don't text",
+    "message mat bhejo",
+    "message band",
+    "msg band",
+    "message band karo",
+    "msg band karo",
+    "mujhe message mat bhejo",
+    "mujhe msg mat bhejo",
+    "band karo",
+    "संदेश बंद करो",
+    "मैसेज बंद करो",
+    "बंद कर दो",
+    "बंद करो",
+    "मुझे संदेश मत भेजो",
+    "मुझे मैसेज मत भेजो",
+    "रोक दीजिए",
+    "रोक दो",
+    "நிறுத்து",
+    "செய்தி அனுப்பாதே",
 )
-YES_PATTERN = re.compile(
-    r"^(yes|y|yeah|yep|haan|haan sahi hai|han|ha|ji|haan\s+ji|ok|okay|sure|हाँ|हां|ஆம்|aama|aamam)(\s+(please|plz|bhai|ji))?$"
+_ABUSE_PHRASES = (
+    "stupid",
+    "idiot",
+    "bastard",
+    "moron",
+    "wasting my time",
+    "time waste",
+    "முட்டாள்",
+    "pagal",
+    "bekaar",
+    "dimaag",
+    "मूर्ख",
+    "बेवकूफ",
+    "நேரத்தை வீணாக்கு",
 )
-NO_PATTERN = re.compile(
-    r"^(no|n|nope|nah|nahi|nahin|na|mat|नहीं|ना|இல்லை|illa|illai)(\s+(thanks|thank\s+you|bhai|ji))?$"
+_NOT_ORDERED_PHRASES = (
+    "never ordered",
+    "not ordered",
+    "didn't order",
+    "did not order",
+    "don't remember ordering",
+    "did not place",
+    "not my order",
+    "ऑर्डर नहीं किया",
+    "ऑर्डर नहीं किया था",
+    "ஆர்டர் செய்யவில்லை",
+    "ஆர்டர் செய்யல",
 )
-ABUSE_WORDS = ("stupid", "idiot", "bastard", "முட்டாள்", "pagal" , "bekaar" , "dimaag")
+_REFUSAL_PHRASES = (
+    "don't want",
+    "dont want",
+    "do not want",
+    "cancel",
+    "refuse",
+    "no delivery",
+    "don't deliver",
+    "nahi chahiye",
+    "nahi lena",
+    "vendam",
+    "नहीं चाहिए",
+    "नहीं लेना",
+    "रद्द करो",
+    "மறுக்க",
+    "வேண்டாம்",
+    "ரத்து செய்",
+)
+_YES_PHRASES = {
+    "yes",
+    "y",
+    "yeah",
+    "yep",
+    "sure",
+    "okay",
+    "ok",
+    "correct",
+    "exactly",
+    "yes correct",
+    "yes thats correct",
+    "yes that is correct",
+    "haan",
+    "han",
+    "ha",
+    "haan ji",
+    "ji haan",
+    "haan sahi",
+    "haan sahi hai",
+    "sahi hai",
+    "theek hai",
+    "thik hai",
+    "bilkul",
+    "हाँ",
+    "हां",
+    "हाँ सही",
+    "हां सही",
+    "हाँ सही है",
+    "हां सही है",
+    "जी हाँ",
+    "जी हां",
+    "सही है",
+    "ठीक है",
+    "बिल्कुल",
+    "ஆம்",
+    "ஆமாம்",
+    "சரி",
+    "ஆம் சரி",
+    "aama",
+    "aamam",
+    "ama",
+    "seri",
+    "sari",
+    "aama sari",
+    "aamam sari",
+}
+_NO_PHRASES = {
+    "no",
+    "n",
+    "nope",
+    "nah",
+    "not correct",
+    "incorrect",
+    "no thats wrong",
+    "nahi",
+    "nahin",
+    "na",
+    "mat",
+    "nahi hai",
+    "नहीं",
+    "ना",
+    "जी नहीं",
+    "सही नहीं",
+    "अभी नहीं",
+    "नहीं धन्यवाद",
+    "இல்லை",
+    "இல்லை நன்றி",
+    "இப்போது வேண்டாம்",
+    "illa",
+    "illai",
+    "nahi abhi nahi",
+    "abhi nahi",
+}
+_LANDMARK_MARKER = re.compile(
+    r"\b(?:near|landmark|ke\s+paas)\b\s*[:=,-]?"
+    r"|के\s*पास|लैंडमार्क\s*[:=,-]?|"
+    r"அருகில்|லேண்ட்மார்க்\s*[:=,-]?|"
+    r"\b(?:arugil|landmark)\b\s*[:=,-]?",
+    re.IGNORECASE,
+)
+_ADDRESS_WORDS = (
+    "address",
+    "pata",
+    "पता",
+    "முகவரி",
+    "address is wrong",
+    "விலாசம்",
+)
+_ADDRESS_PREFIX = re.compile(
+    r"^\s*(?:(?:please\s+)?(?:my\s+)?(?:address|addr)\s*"
+    r"(?:is\s+)?(?:wrong|incorrect|missing|galat|galat\s+hai)\s*[,.:;-]*|"
+    r"(?:house|home)\s*(?:no\.?|number|#)\s*(?:is\s+)?missing\s*[,.:;-]*|"
+    r"पता\s*(?:गलत|सही\s+नहीं)\s*[,.:;-]*|"
+    r"घर\s*(?:नंबर|नं\.?)\s*(?:नहीं\s+है|गायब\s+है)\s*[,.:;-]*|"
+    r"pata\s*(?:galat|sahi\s+nahi)\s*[,.:;-]*|"
+    r"ghar\s*(?:no\.?|number)\s*(?:missing|nahi\s+hai)\s*[,.:;-]*|"
+    r"முகவரி\s*(?:தவறு|சரி\s+இல்லை)\s*[,.:;-]*|"
+    r"வீட்டு\s*(?:எண்|நம்பர்)\s*(?:இல்லை|காணவில்லை)\s*[,.:;-]*)",
+    re.IGNORECASE,
+)
+_ADDRESS_LABEL = re.compile(
+    r"^\s*(?:(?:corrected\s+)?address|addr|pata|पता|முகவரி|விலாசம்)"
+    r"\s*(?:is|:|=)?\s*",
+    re.IGNORECASE,
+)
+_PIN_LABEL = re.compile(
+    r"\b(?:pin\s*code|pincode|pin|postal\s*code)\b\s*[:=#-]?\s*"
+    r"|पिन\s*कोड\s*[:=#-]?\s*|பின்கோடு\s*[:=#-]?\s*"
+    r"|பின்\s*கோடு\s*[:=#-]?\s*",
+    re.IGNORECASE,
+)
 
-def _matches_phrase(text: str, phrase: str) -> bool:
-    p = phrase.lower()
-    if p.isascii():
-        return re.search(rf"\b{re.escape(p)}\b", text) is not None
-    return p in text
+
+def _contains_phrase(text: str, phrase: str) -> bool:
+    if phrase.isascii():
+        return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text) is not None
+    return phrase in text
+
+
+def classify_yes_no(text: str) -> str | None:
+    lowered = (text or "").lower().replace("’", "'")
+    lowered = re.sub(r"(?<=\w)'(?=\w)", "", lowered)
+    cleaned = "".join(
+        " " if category(char).startswith("P") else char for char in lowered
+    )
+    cleaned = " ".join(cleaned.split())
+    for suffix in (" please", " plz", " thanks", " thank you", " ji", " bhai"):
+        if cleaned.endswith(suffix):
+            cleaned = cleaned[: -len(suffix)].strip()
+    if cleaned in _YES_PHRASES:
+        return "yes"
+    if cleaned in _NO_PHRASES:
+        return "no"
+    return None
+
+
+def _explicit_opt_out(text: str) -> bool:
+    cleaned = text.strip().lower()
+    if re.fullmatch(r"stop[\s.!?,]*", cleaned):
+        return True
+    return any(_contains_phrase(cleaned, phrase) for phrase in _OPT_OUT_PHRASES)
+
+
+def _address_fields(text: str, pincode: str | None) -> tuple[str | None, str | None]:
+    cleaned = text.strip()
+    while match := _ADDRESS_PREFIX.match(cleaned):
+        cleaned = cleaned[match.end() :]
+    marker = _LANDMARK_MARKER.search(cleaned)
+    if marker:
+        address_part = cleaned[: marker.start()]
+        landmark_part = cleaned[marker.end() :]
+        if pincode:
+            landmark_part = re.sub(rf"(?<!\d){pincode}(?!\d)", "", landmark_part)
+        landmark_part = _PIN_LABEL.sub("", landmark_part).strip(" \t\r\n,.;:-")
+    else:
+        address_part = cleaned
+        landmark_part = ""
+
+    if pincode:
+        address_part = re.sub(rf"(?<!\d){pincode}(?!\d)", "", address_part)
+    address_part = _PIN_LABEL.sub("", address_part)
+    address_part = _ADDRESS_LABEL.sub("", address_part)
+    line1 = address_part.strip(" \t\r\n,.;:-")
+    landmark = landmark_part or None
+    return (line1 or None), landmark
+
+
+def _parse_date(text: str, today: date) -> date | None:
+    lowered = text.lower()
+    if re.search(r"\b(today|aaj)\b|आज|இன்று", lowered):
+        return today
+    if re.search(r"\b(day after(?: tomorrow)?|parso|parson)\b|परसों|நாளை மறுநாள்", lowered):
+        return today + timedelta(days=2)
+    if re.search(r"\b(tomorrow|kal)\b|कल|நாளை", lowered):
+        return today + timedelta(days=1)
+
+    for pattern, fmt in (
+        (r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)", "%Y-%m-%d"),
+        (r"(?<!\d)\d{2}-\d{2}-\d{4}(?!\d)", "%d-%m-%Y"),
+        (r"(?<!\d)\d{2}/\d{2}/\d{4}(?!\d)", "%d/%m/%Y"),
+    ):
+        match = re.search(pattern, lowered)
+        if match:
+            try:
+                return datetime.strptime(match.group(), fmt).date()
+            except ValueError:
+                return None
+
+    for offset in range(1, 15):
+        candidate = today + timedelta(days=offset)
+        if any(
+            word in lowered
+            for word in (
+                candidate.strftime("%d %b").lower(),
+                candidate.strftime("%d %B").lower(),
+            )
+        ):
+            return candidate
+    return None
+
 
 def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
     raw = (text or "").strip()
-    lower = raw.lower()
-    now = now or datetime.now(IST)
-    today = now.astimezone(IST).date()
+    normalized = "".join(str(digit(char)) if char.isdecimal() else char for char in raw)
+    lower = normalized.lower()
+    today = (now or datetime.now(IST)).astimezone(IST).date()
 
-    if any(_matches_phrase(lower, word) for word in STOP_WORDS):
+    if _explicit_opt_out(raw):
         return ParsedConversation(language=_detect_language(raw), intent="stop")
-    if any(_matches_phrase(lower, word) for word in ABUSE_WORDS):
+    if any(_contains_phrase(lower, word) for word in _ABUSE_PHRASES):
         return ParsedConversation(language=_detect_language(raw), intent="abuse")
 
-    cleaned = re.sub(r"[.!?,]+", "", lower).strip()
-    if YES_PATTERN.match(cleaned):
-        return ParsedConversation(language=_detect_language(raw), intent="yes")
-    if NO_PATTERN.match(cleaned):
-        return ParsedConversation(language=_detect_language(raw), intent="no")
-
-    pincode_match = re.search(r"(?<!\d)(\d{6})(?!\d)", raw)
+    pincode_match = re.search(r"(?<!\d)(\d{6})(?!\d)", normalized)
     pincode = pincode_match.group(1) if pincode_match else None
-
-    parsed_date: date | None = None
-    slot: str | None = None
-    if re.search(r"\b(today|aaj)\b|आज|இன்று", lower):
-        parsed_date = today
-    elif re.search(r"\b(parso|parson|day after tomorrow)\b|परसों|நாளை மறுநாள்", lower):
-        parsed_date = today + timedelta(days=2)
-    elif re.search(r"\b(tomorrow|kal)\b|कल|நாளை", lower):
-        parsed_date = today + timedelta(days=1)
-    else:
-        for offset in range(1, 4):
-            candidate = today + timedelta(days=offset)
-            words = (
-                candidate.strftime("%Y-%m-%d"),
-                candidate.strftime("%d-%m-%Y"),
-                candidate.strftime("%d/%m/%Y"),
-                candidate.strftime("%d %b").lower(),
-            )
-            if any(word in lower for word in words):
-                parsed_date = candidate
-                break
+    line1, landmark = _address_fields(normalized, pincode)
+    parsed_date = _parse_date(lower, today)
 
     if re.search(r"\b(morning|subah|mrng)\b|सुबह|காலை", lower):
         slot = "morning"
@@ -76,45 +316,35 @@ def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
         slot = "afternoon"
     elif re.search(r"\b(evening|sham|shaam|eve)\b|शाम|संध्या|மாலை", lower):
         slot = "evening"
+    else:
+        slot = None
 
-    if parsed_date and parsed_date.weekday() == 6:
-        parsed_date = None
-    line1: str | None = None
-    city: str | None = None
-    if pincode and "address" in lower:
-        address_match = re.search(
-            r"\baddress\b\s*(.+?)\s+([A-Za-z][A-Za-z .'-]*)\s+\d{6}",
-            raw,
-            re.IGNORECASE,
-        )
-        if address_match:
-            line1 = address_match.group(1).strip()
-            city = address_match.group(2).strip()
-    intent = "unknown"
-    if any(word in lower for word in ("not ordered", "didn't order", "never ordered", "did not order", "don't remember ordering", "ऑर्डर नहीं", "ஆர்டர் செய்யவில்லை")):
-        intent = "not_ordered"
-    elif any(word in lower for word in ("reschedule", "change date", "another date", "बदल", "மாற்ற")):
+    yes_no = classify_yes_no(raw)
+    if parsed_date or slot:
         intent = "reschedule"
-    elif any(word in lower for word in ("address", "pata", "पता", "முகவரி")):
+    elif yes_no:
+        intent = yes_no
+    elif any(_contains_phrase(lower, word) for word in _NOT_ORDERED_PHRASES):
+        intent = "not_ordered"
+    elif any(_contains_phrase(lower, word) for word in _REFUSAL_PHRASES):
+        intent = "refusal"
+    elif any(word in lower for word in _ADDRESS_WORDS) or pincode or landmark:
         intent = "address"
-    elif any(word in lower for word in ("landmark", "लैंडमार्क", "landmark", "லேண்ட்மார்க்")):
-        intent = "landmark"
-    elif any(word in lower for word in ("prepaid", "प्रीपेड", "pripeid")):
+    elif any(word in lower for word in ("prepaid", "प्रीपेड", "ப்ரீபெய்ட்", "pripeid")):
         intent = "prepaid"
     elif any(word in lower for word in ("rto", "return", "वापस", "திருப்ப")):
         intent = "rto"
-    elif any(word in lower for word in ("refuse", "no delivery", "don't deliver", "मना", "மற")):
-        intent = "refusal"
-    if intent == "unknown" and (parsed_date or slot):
-        intent = "reschedule"
+    else:
+        intent = "unknown"
+
     return ParsedConversation(
         language=_detect_language(raw),
         intent=intent,
         date=parsed_date,
         slot=slot,
-        line1=line1,
-        city=city,
-        pincode=pincode,
+        line1=line1 if intent == "address" else None,
+        landmark=landmark if intent == "address" else None,
+        pincode=pincode if intent == "address" else None,
     )
 
 
@@ -124,8 +354,14 @@ def _detect_language(text: str) -> str:
     if re.search(r"[ऀ-\u097f]", text):
         return "hi"
     lowered = text.lower()
-    if any(mark in lowered for mark in ("ku ", "la ", "nenga", "panna", "illa")):
+    if any(
+        mark in lowered
+        for mark in ("vanakkam", "ungal", "neenga", "illa", "aamam", "aama", "arugil")
+    ):
         return "ta_latn"
-    if any(mark in lowered for mark in ("hai", "kar", "kya", "nahi", "kripya", "haan")):
+    if any(
+        mark in lowered
+        for mark in ("hai", "kar", "kya", "nahi", "kripya", "haan", "pata", "paas")
+    ):
         return "hinglish"
     return "en"
