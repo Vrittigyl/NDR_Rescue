@@ -33,6 +33,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "collect_pincode": "Please send the 6-digit pincode.",
         "invalid_pincode": "This pincode could not be checked. Please confirm a valid 6-digit pincode.",
         "refused_close": "Understood. This delivery request is closed. Thank you.",
+        "reminder": "Just a reminder: please reply to help us complete your delivery request.",
     },
     "hinglish": {
         "opening_unreachable": "Hi, delivery ke liye aapse contact nahi ho paya. Kya aap delivery reschedule karna chahenge?",
@@ -64,6 +65,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "collect_pincode": "Kripya 6-digit pincode bhejein.",
         "invalid_pincode": "Yeh pincode check nahi hua. Kripya valid 6-digit pincode confirm karein.",
         "refused_close": "Samajh gaya. Is delivery request ko close kar diya gaya hai.",
+        "reminder": "Ek reminder: delivery request complete karne ke liye please reply karein.",
     },
     "hi": {
         "opening_unreachable": "नमस्ते, डिलीवरी के लिए आपसे संपर्क नहीं हो पाया। क्या आप डिलीवरी फिर से शेड्यूल करना चाहेंगे?",
@@ -95,6 +97,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "collect_pincode": "कृपया 6-अंक का पिनकोड भेजें।",
         "invalid_pincode": "यह पिनकोड जांचा नहीं जा सका। कृपया वैध 6-अंक का पिनकोड दें।",
         "refused_close": "समझ गया। यह डिलीवरी अनुरोध बंद कर दिया गया है।",
+        "reminder": "बस याद दिलाना है: कृपया डिलीवरी अनुरोध पूरा करने के लिए उत्तर दें।",
     },
     "ta": {
         "opening_unreachable": "வணக்கம், டெலிவரிக்காக உங்களை தொடர்பு கொள்ள முடியவில்லை. டெலிவரியை மாற்ற வேண்டுமா?",
@@ -126,6 +129,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "collect_pincode": "6-இலக்க பின்கோடு அனுப்புங்கள்.",
         "invalid_pincode": "இந்த பின்கோடு சரிபார்க்கப்படவில்லை. சரியான 6-இலக்க பின்கோடு அனுப்புங்கள்.",
         "refused_close": "புரிந்தது. இந்த டெலிவரி கோரிக்கை மூடப்பட்டது.",
+        "reminder": "ஒரு நினைவூட்டல்: டெலிவரி கோரிக்கையை முடிக்க பதிலளிக்கவும்.",
     },
     "ta_latn": {
         "opening_unreachable": "Hi, delivery-ku ungalai contact panna mudiyala. Delivery reschedule panna virumburingala?",
@@ -157,6 +161,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "collect_pincode": "6-digit pincode anuppunga.",
         "invalid_pincode": "Indha pincode check aagala. Valid 6-digit pincode anuppunga.",
         "refused_close": "Purinjiduchi. Indha delivery request close panniyachu.",
+        "reminder": "Reminder: delivery request-a complete panna please reply pannunga.",
     },
 }
 

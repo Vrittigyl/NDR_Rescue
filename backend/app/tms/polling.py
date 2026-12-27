@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import secrets
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
+
 from app.agent.engine import ConversationEngine
 from app.agent.templates import LANGUAGES
 from app.chat_tokens import hash_chat_token
@@ -23,6 +26,14 @@ from app.models import (
 from app.tms.client import TMSClient
 
 log = logging.getLogger(__name__)
+
+
+def _reminder_due_at() -> datetime:
+    try:
+        delay = int(os.getenv("REMINDER_DELAY_MINUTES", "30"))
+    except ValueError:
+        delay = 30
+    return datetime.now(UTC) + timedelta(minutes=max(1, delay))
 
 _REASON_MAP = {
     "ADDRESS_ISSUE": "wrong_address",
@@ -122,6 +133,8 @@ def create_conversations_for_unhandled_ndrs(db: Session) -> int:
             language=language,
             pending={},
             ambiguous_count=0,
+            reminder_due_at=_reminder_due_at(),
+            reminder_sent=False,
         )
         db.add(conversation)
         try:
