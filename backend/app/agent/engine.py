@@ -133,6 +133,13 @@ class ConversationEngine:
                 language,
                 "refused",
             )
+        if parsed.intent == "no_promise":
+            return AgentReply(
+                get_template(language, "no_promise"),
+                self.context.state,
+                language,
+                "no_promise",
+            )
         if parsed.intent == "off_topic":
             return AgentReply(
                 get_template(language, "off_topic"),

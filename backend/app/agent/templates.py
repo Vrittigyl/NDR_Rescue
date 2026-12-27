@@ -34,6 +34,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "invalid_pincode": "This pincode could not be checked. Please confirm a valid 6-digit pincode.",
         "refused_close": "Understood. This delivery request is closed. Thank you.",
         "reminder": "Just a reminder: please reply to help us complete your delivery request.",
+        "no_promise": "I can't promise any refund, discount, or waiver, but I can help reschedule, update your address, or process an RTO for this delivery.",
     },
     "hinglish": {
         "opening_unreachable": "Hi, delivery ke liye aapse contact nahi ho paya. Kya aap delivery reschedule karna chahenge?",
@@ -65,7 +66,8 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "collect_pincode": "Kripya 6-digit pincode bhejein.",
         "invalid_pincode": "Yeh pincode check nahi hua. Kripya valid 6-digit pincode confirm karein.",
         "refused_close": "Samajh gaya. Is delivery request ko close kar diya gaya hai.",
-        "reminder": "Ek reminder: delivery request complete karne ke liye please reply karein.",
+        "reminder": "Reminder: delivery request complete karne ke liye please reply karein.",
+        "no_promise": "Main refund, discount ya waiver ka promise nahi kar sakta, par is delivery ko reschedule, address update ya RTO karne mein madad kar sakta hoon.",
     },
     "hi": {
         "opening_unreachable": "नमस्ते, डिलीवरी के लिए आपसे संपर्क नहीं हो पाया। क्या आप डिलीवरी फिर से शेड्यूल करना चाहेंगे?",
@@ -97,7 +99,8 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "collect_pincode": "कृपया 6-अंक का पिनकोड भेजें।",
         "invalid_pincode": "यह पिनकोड जांचा नहीं जा सका। कृपया वैध 6-अंक का पिनकोड दें।",
         "refused_close": "समझ गया। यह डिलीवरी अनुरोध बंद कर दिया गया है।",
-        "reminder": "बस याद दिलाना है: कृपया डिलीवरी अनुरोध पूरा करने के लिए उत्तर दें।",
+        "reminder": "रिमाइंडर: अपनी डिलीवरी की अगली कोशिश तय करने के लिए कृपया जवाब दें।",
+        "no_promise": "मैं किसी रिफंड या छूट का वादा नहीं कर सकता, लेकिन इस डिलीवरी को पुनर्निर्धारित करने, पता अपडेट करने या RTO में मदद कर सकता हूँ।",
     },
     "ta": {
         "opening_unreachable": "வணக்கம், டெலிவரிக்காக உங்களை தொடர்பு கொள்ள முடியவில்லை. டெலிவரியை மாற்ற வேண்டுமா?",
@@ -129,7 +132,8 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "collect_pincode": "6-இலக்க பின்கோடு அனுப்புங்கள்.",
         "invalid_pincode": "இந்த பின்கோடு சரிபார்க்கப்படவில்லை. சரியான 6-இலக்க பின்கோடு அனுப்புங்கள்.",
         "refused_close": "புரிந்தது. இந்த டெலிவரி கோரிக்கை மூடப்பட்டது.",
-        "reminder": "ஒரு நினைவூட்டல்: டெலிவரி கோரிக்கையை முடிக்க பதிலளிக்கவும்.",
+        "reminder": "நினைவூட்டல்: உங்கள் டெலிவரி விவரங்களைப் புதுப்பிக்க தயவுசெய்து பதிலளிக்கவும்.",
+        "no_promise": "என்னால் பணம் திரும்பப் பெறுதல் அல்லது தள்ளுபடிக்கு உறுதியளிக்க முடியாது, ஆனால் இந்த டெலிவரியை மாற்றியமைக்க, முகவரியைப் புதுப்பிக்க அல்லது RTO செய்ய உதவ முடியும்.",
     },
     "ta_latn": {
         "opening_unreachable": "Hi, delivery-ku ungalai contact panna mudiyala. Delivery reschedule panna virumburingala?",
@@ -162,6 +166,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "invalid_pincode": "Indha pincode check aagala. Valid 6-digit pincode anuppunga.",
         "refused_close": "Purinjiduchi. Indha delivery request close panniyachu.",
         "reminder": "Reminder: delivery request-a complete panna please reply pannunga.",
+        "no_promise": "Ennaala refund, discount illa waiver promise panna mudiyathu, aana indha delivery-a reschedule, address update illa RTO panna help panna mudiyum.",
     },
 }
 

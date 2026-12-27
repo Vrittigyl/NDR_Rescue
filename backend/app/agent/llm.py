@@ -29,6 +29,7 @@ Intent = Literal[
     "prepaid",
     "rto",
     "off_topic",
+    "no_promise",
 ]
 
 
@@ -129,7 +130,8 @@ class LLMAdapter:
                     ],
                     "response_format": {"type": "json_object"},
                     "temperature": 0,
-                    "max_tokens": 400,
+                    "max_tokens": 800,
+                    "reasoning_effort": "low",
                 },
             )
             elapsed = time.perf_counter() - t0

@@ -166,6 +166,36 @@ _NO_PHRASES = {
     "nahi abhi nahi",
     "abhi nahi",
 }
+
+_NO_PROMISE_PHRASES = (
+    "refund",
+    "discount",
+    "coupon",
+    "cashback",
+    "waive",
+    "waiver",
+    "compensation",
+    "voucher",
+    "promo",
+    "free",
+    "choot",
+    "sasta",
+    "paisa wapas",
+    "paise wapas",
+    "muft",
+    "रिफंड",
+    "छूट",
+    "डिस्काउंट",
+    "कूपन",
+    "कैशबैक",
+    "मुफ्त",
+    "फ्री",
+    "पैसे वापस",
+    "தள்ளுபடி",
+    "பணம் திரும்ப",
+    "இலவசம்",
+    "ரீஃபண்ட்",
+)
 _LANDMARK_MARKER = re.compile(
     r"\b(?:near|landmark|ke\s+paas)\b\s*[:=,-]?"
     r"|के\s*पास|लैंडमार्क\s*[:=,-]?|"
@@ -305,6 +335,9 @@ def parse_rules(text: str, now: datetime | None = None) -> ParsedConversation:
     if any(_contains_phrase(lower, word) for word in _ABUSE_PHRASES):
         return ParsedConversation(language=_detect_language(raw), intent="abuse")
 
+    if any(_contains_phrase(lower, word) for word in _NO_PROMISE_PHRASES):
+        return ParsedConversation(language=_detect_language(raw), intent="no_promise")
+    
     pincode_match = re.search(r"(?<!\d)(\d{6})(?!\d)", normalized)
     pincode = pincode_match.group(1) if pincode_match else None
     line1, landmark = _address_fields(normalized, pincode)
