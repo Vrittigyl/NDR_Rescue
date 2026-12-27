@@ -15,6 +15,8 @@ from app.agent.rules import parse_rules
 from app.agent.state import ConversationContext, ConversationState
 from app.agent.templates import get_template, opening_template
 from app.tms.client import TMSError
+import logging
+logger = logging.getLogger(__name__)
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -491,7 +493,13 @@ class ConversationEngine:
                         )
                     )
                     self.db.commit()
-            except SQLAlchemyError:
+            except (TMSError, SQLAlchemyError, KeyError, ValueError) as exc:
+                logger.exception(
+                    "TMS write failed for awb=%s action=%s: %s",
+                    self.context.awb,
+                    action,
+                    exc,
+                )
                 if self.db is not None:
                     self.db.rollback()
                 return self._write_failed(language, action)

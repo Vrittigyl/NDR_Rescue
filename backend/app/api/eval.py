@@ -132,7 +132,8 @@ async def create_conversation(
     body: CreateConversationRequest,
     db: Session = Depends(get_db),  # noqa: B008
 ) -> CreateConversationResponse:
-    tms = TMSClient(_tms_base_url(), body.tms_api_key)
+    api_key = body.tms_api_key.strip() or os.getenv("TMS_API_KEY", "")
+    tms = TMSClient(_tms_base_url(), api_key)
 
     failure_reason = "unreachable"
     language = "en"
@@ -220,7 +221,7 @@ async def send_message(
             content=body.text,
         )
     )
-
+    db.commit()
     engine = _restore_engine(conversation, tms, db)
     reply = await engine.process(body.text)
     _persist_context(conversation, engine)
