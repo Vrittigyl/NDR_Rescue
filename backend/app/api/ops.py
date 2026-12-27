@@ -391,12 +391,14 @@ def get_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
             "rto_count": 0,
             "rescued_pct": 0,
             "median_time_to_resolve_sec": None,
+            "cost_per_rescued_inr": None,
             "definitions": {
                 "contacted": "Total conversations opened and recorded in the system.",
                 "resolved": "Conversations in a completed state: written, closed, opted out, or refused.",
                 "rescued_pct": "Conversations with a delivery-saving update (reattempt, address update, or prepaid switch) divided by contacted. Excludes RTOs.",
                 "rto_count": "Conversations that resulted in a confirmed return-to-origin (RTO).",
                 "median_time_to_resolve_sec": "Median elapsed seconds from opening to resolution of completed conversations.",
+                "cost_per_rescued_inr": "Projected Groq paid-tier LLM cost per rescued shipment (~₹0.04 at ~261 in / 312 out tokens per call, ~2.5 calls/rescue). Currently ₹0 on free tier. Excludes WhatsApp Business and courier redelivery fees.",
             },
         }
 
@@ -470,12 +472,21 @@ def get_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
                     max(0.0, (resolved_at - conversation.created_at).total_seconds())
                 )
 
+    # Projected Groq paid-tier cost for openai/gpt-oss-20b
+    # (~261 input @ $0.17/1M + ~312 output @ $0.36/1M) * ₹92.86/USD ≈ ₹0.015/call
+    est_cost_per_call_inr = 0.015
+    avg_calls_per_rescue = 2.5
+    cost_per_rescued_inr = (
+        round(est_cost_per_call_inr * avg_calls_per_rescue, 2) if rescued else None
+    )
+
     definitions = {
         "contacted": "Total conversations opened and recorded in the system.",
         "resolved": "Conversations in a completed state: written, closed, opted out, or refused.",
         "rescued_pct": "Conversations with a delivery-saving update (reattempt, address update, or prepaid switch) divided by contacted. Excludes RTOs.",
         "rto_count": "Conversations that resulted in a confirmed return-to-origin (RTO).",
         "median_time_to_resolve_sec": "Median elapsed seconds from opening to resolution of completed conversations.",
+        "cost_per_rescued_inr": "Projected Groq paid-tier LLM cost per rescued shipment (~₹0.04 at ~261 in / 312 out tokens per call, ~2.5 calls/rescue). Currently ₹0 on free tier. Excludes WhatsApp Business and courier redelivery fees.",
     }
     return {
         "contacted": contacted,
@@ -486,6 +497,7 @@ def get_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
         "median_time_to_resolve_sec": (
             round(median(resolve_times), 1) if resolve_times else None
         ),
+        "cost_per_rescued_inr": cost_per_rescued_inr,
         "definitions": definitions,
     }
 

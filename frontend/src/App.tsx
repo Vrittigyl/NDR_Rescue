@@ -33,8 +33,10 @@ type ConversationDetail = ConversationSummary & {
 type Metrics = {
   contacted: number
   resolved: number
+  rescued?: number
   rescued_pct: number
   median_time_to_resolve_sec: number | null
+  cost_per_rescued_inr?: number | null
   definitions: Record<string, string>
 }
 
@@ -318,12 +320,24 @@ function OpsConsole() {
 
   if (!token) return <Login onLogin={login} />
 
-  const cards = metrics ? [
-    { key: 'contacted', title: 'Contacted', value: metrics.contacted.toLocaleString() },
-    { key: 'resolved', title: 'Resolved', value: metrics.resolved.toLocaleString() },
-    { key: 'rescued_pct', title: 'Rescued', value: `${metrics.rescued_pct}%` },
-    { key: 'median_time_to_resolve_sec', title: 'Median time to resolve', value: metrics.median_time_to_resolve_sec === null ? '—' : `${Math.round(metrics.median_time_to_resolve_sec)}s` },
-  ] : []
+  const costDef =
+      metrics?.definitions.cost_per_rescued_inr ??
+      'Projected Groq paid-tier LLM cost per rescued shipment (~₹0.04, averaging ~261 input and ~312 output tokens per call, 2–3 calls/rescue). Currently ₹0 on free tier. Excludes WhatsApp Business and courier redelivery fees.'
+
+    const cards = metrics ? [
+      { key: 'contacted', title: 'Contacted', value: metrics.contacted.toLocaleString(), def: metrics.definitions.contacted },
+      { key: 'resolved', title: 'Resolved', value: metrics.resolved.toLocaleString(), def: metrics.definitions.resolved },
+      { key: 'rescued_pct', title: 'Rescued', value: `${metrics.rescued_pct}%`, def: metrics.definitions.rescued_pct },
+      { key: 'median_time_to_resolve_sec', title: 'Median time to resolve', value: metrics.median_time_to_resolve_sec === null ? '—' : `${Math.round(metrics.median_time_to_resolve_sec)}s`, def: metrics.definitions.median_time_to_resolve_sec },
+      {
+        key: 'cost_per_rescued_inr',
+        title: 'Cost per rescue',
+        value: metrics.cost_per_rescued_inr != null
+          ? `₹${metrics.cost_per_rescued_inr.toFixed(2)}`
+          : '—',
+        def: costDef,
+      },
+    ] : []
 
   return (
     <main className="min-h-screen bg-slate-100 text-slate-900">
@@ -340,12 +354,12 @@ function OpsConsole() {
         </div>
       </header>
       <div className="mx-auto max-w-[1500px] px-4 py-5 sm:px-7 sm:py-7">
-        <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
           {cards.map((card) => (
-            <article key={card.key} title={metrics?.definitions[card.key]} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <article key={card.key} title={card.def} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
               <p className="text-xs font-medium text-slate-500 sm:text-sm">
                 {card.title}
-                <span className="ml-1 cursor-help text-slate-400" aria-label={metrics?.definitions[card.key]}>ⓘ</span>
+                <span className="ml-1 cursor-help text-slate-400" aria-label={card.def}>ⓘ</span>
               </p>
               <p className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{card.value}</p>
             </article>
@@ -369,9 +383,21 @@ function OpsConsole() {
                   <option value="">Any reason</option>
                   {['unreachable', 'wrong_address', 'not_ordered', 'refused'].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
                 </select>
-                <select aria-label="Filter by language" value={filters.language} onChange={(event) => setFilters({ ...filters, language: event.target.value })} className={selectClass}>
+                <select
+                  aria-label="Filter by language" value={filters.language} onChange={(event) => setFilters({ ...filters, language: event.target.value })} className={selectClass}
+                >
                   <option value="">Any language</option>
-                  {['en', 'hinglish', 'hi', 'ta', 'ta_latn'].map((value) => <option key={value} value={value}>{value.toUpperCase()}</option>)}
+                  {[
+                    { value: 'en', label: 'English' },
+                    { value: 'hinglish', label: 'Hinglish' },
+                    { value: 'hi', label: 'Hindi' },
+                    { value: 'ta', label: 'Tamil' },
+                    { value: 'ta_latn', label: 'Tamil Latin' },
+                  ].map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
                 <input aria-label="Filter by brand" value={filters.brand} onChange={(event) => setFilters({ ...filters, brand: event.target.value })} placeholder="Brand" className="min-w-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs outline-none focus:border-emerald-600" />
               </div>
