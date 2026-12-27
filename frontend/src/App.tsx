@@ -45,6 +45,9 @@ type ChatData = {
   messages: Message[]
 }
 
+const selectClass =
+  "w-full appearance-none rounded-lg border border-slate-200 bg-white bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")] bg-[length:12px] bg-[position:right_0.65rem_center] bg-no-repeat py-2 pl-2.5 pr-7 text-xs outline-none focus:border-emerald-600"
+
 async function request<T>(path: string, token?: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   if (init?.body) headers.set('Content-Type', 'application/json')
@@ -92,21 +95,21 @@ function ChatBubble({ message, customerRight = false }: { message: Message; cust
 function CustomerChat({ token }: { token: string }) {
   const [chat, setChat] = useState<ChatData | null>(null)
   const [text, setText] = useState('')
-  const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
       setChat(await request<ChatData>(`/api/chat/${encodeURIComponent(token)}`))
-      setError('')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to load this chat')
+      console.error('Unable to load chat:', reason)
     }
   }, [token])
 
   useEffect(() => {
     void refresh()
-    const timer = window.setInterval(() => void refresh(), 3000)
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh()
+    }, 3000)
     return () => window.clearInterval(timer)
   }, [refresh])
 
@@ -123,7 +126,7 @@ function CustomerChat({ token }: { token: string }) {
       setText('')
       await refresh()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Message could not be sent')
+      console.error('Message could not be sent:', reason)
     } finally {
       setSending(false)
     }
@@ -140,7 +143,6 @@ function CustomerChat({ token }: { token: string }) {
           </div>
           <span className="rounded-full bg-white/15 px-3 py-1 text-xs">{chat?.language?.toUpperCase() ?? 'CHAT'}</span>
         </header>
-        {error && <div role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>}
         <div className="flex-1 space-y-3 overflow-y-auto bg-[radial-gradient(#d8d1c5_0.7px,transparent_0.7px)] [background-size:18px_18px] px-4 py-5 sm:px-7">
           {chat?.messages.map((message) => <ChatBubble key={message.id} message={message} customerRight />)}
         </div>
@@ -201,7 +203,7 @@ function OpsConsole() {
   const [detail, setDetail] = useState<ConversationDetail | null>(null)
   const [filters, setFilters] = useState({ status: '', reason: '', language: '', brand: '' })
   const [reply, setReply] = useState('')
-  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
   const [demoBusy, setDemoBusy] = useState(false)
   const [demoUrl, setDemoUrl] = useState('')
 
@@ -215,11 +217,11 @@ function OpsConsole() {
     await request<Metrics>('/api/ops/metrics', password)
     sessionStorage.setItem('opsToken', password)
     setToken(password)
-    setError('')
   }
 
   const loadList = useCallback(async () => {
     if (!token) return
+    setLoading(true)
     try {
       const [list, nextMetrics] = await Promise.all([
         request<ConversationSummary[]>(`/api/ops/conversations${filterQuery ? `?${filterQuery}` : ''}`, token),
@@ -228,14 +230,15 @@ function OpsConsole() {
       setConversations(list)
       setMetrics(nextMetrics)
       setSelectedId((current) => current && list.some((item) => item.id === current) ? current : list[0]?.id ?? null)
-      setError('')
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : 'Unable to load operations data'
-      setError(message)
+      console.error('Unable to load operations data:', reason)
+      const message = reason instanceof Error ? reason.message : ''
       if (message === 'Invalid ops credentials') {
         sessionStorage.removeItem('opsToken')
         setToken('')
       }
+    } finally {
+      setLoading(false)
     }
   }, [filterQuery, token])
 
@@ -247,21 +250,25 @@ function OpsConsole() {
     try {
       setDetail(await request<ConversationDetail>(`/api/ops/conversations/${selectedId}`, token))
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to load conversation')
+      console.error('Unable to load conversation:', reason)
     }
   }, [selectedId, token])
 
   useEffect(() => {
     if (!token) return
     void loadList()
-    const timer = window.setInterval(() => void loadList(), 5000)
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadList()
+    }, 15000)
     return () => window.clearInterval(timer)
   }, [loadList, token])
 
   useEffect(() => {
     void loadDetail()
     if (!token || selectedId === null) return
-    const timer = window.setInterval(() => void loadDetail(), 5000)
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadDetail()
+    }, 15000)
     return () => window.clearInterval(timer)
   }, [loadDetail, selectedId, token])
 
@@ -272,7 +279,7 @@ function OpsConsole() {
       await request(`/api/ops/conversations/${detail.id}/${action}`, token, { method: 'POST' })
       await Promise.all([loadDetail(), loadList()])
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not change conversation ownership')
+      console.error('Could not change conversation ownership:', reason)
     }
   }
 
@@ -287,7 +294,7 @@ function OpsConsole() {
       setReply('')
       await loadDetail()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Reply could not be sent')
+      console.error('Reply could not be sent:', reason)
     }
   }
 
@@ -303,7 +310,7 @@ function OpsConsole() {
       await loadList()
     } catch (reason) {
       newTab?.close()
-      setError(reason instanceof Error ? reason.message : 'Could not start demo')
+      console.error('Could not start demo:', reason)
     } finally {
       setDemoBusy(false)
     }
@@ -333,23 +340,44 @@ function OpsConsole() {
         </div>
       </header>
       <div className="mx-auto max-w-[1500px] px-4 py-5 sm:px-7 sm:py-7">
-        {error && <div role="alert" className="mb-4 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
         <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {cards.map((card) => <article key={card.key} title={metrics?.definitions[card.key]} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-xs font-medium text-slate-500 sm:text-sm">{card.title}<span className="ml-1 cursor-help text-slate-400" aria-label={metrics?.definitions[card.key]}>ⓘ</span></p><p className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{card.value}</p><p className="mt-1 hidden text-xs leading-5 text-slate-400 xl:block">{metrics?.definitions[card.key]}</p></article>)}
+          {cards.map((card) => (
+            <article key={card.key} title={metrics?.definitions[card.key]} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <p className="text-xs font-medium text-slate-500 sm:text-sm">
+                {card.title}
+                <span className="ml-1 cursor-help text-slate-400" aria-label={metrics?.definitions[card.key]}>ⓘ</span>
+              </p>
+              <p className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{card.value}</p>
+            </article>
+          ))}
         </section>
         <section className="grid gap-4 xl:h-[calc(100vh-220px)] xl:min-h-[580px] xl:grid-cols-[minmax(330px,0.82fr)_minmax(0,1.8fr)]">
           <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm max-xl:max-h-[480px]">
             <div className="border-b border-slate-100 p-4">
-              <div className="flex items-center justify-between"><h2 className="font-semibold">Conversations</h2><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">{conversations.length} active</span></div>
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">Conversations</h2>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">
+                  {loading && conversations.length === 0 ? 'Loading…' : `${conversations.length} active`}
+                </span>
+              </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <select aria-label="Filter by status" value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs"><option value="">All statuses</option>{['opened', 'collecting', 'confirming', 'written', 'human', 'closed', 'refused', 'opted_out'].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select>
-                <select aria-label="Filter by failure reason" value={filters.reason} onChange={(event) => setFilters({ ...filters, reason: event.target.value })} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs"><option value="">All reasons</option>{['unreachable', 'wrong_address', 'not_ordered', 'refused'].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select>
-                <select aria-label="Filter by language" value={filters.language} onChange={(event) => setFilters({ ...filters, language: event.target.value })} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs"><option value="">All languages</option>{['en', 'hinglish', 'hi', 'ta', 'ta_latn'].map((value) => <option key={value} value={value}>{value.toUpperCase()}</option>)}</select>
+                <select aria-label="Filter by status" value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })} className={selectClass}>
+                  <option value="">Any status</option>
+                  {['opened', 'collecting', 'confirming', 'written', 'human', 'closed', 'refused', 'opted_out'].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
+                </select>
+                <select aria-label="Filter by failure reason" value={filters.reason} onChange={(event) => setFilters({ ...filters, reason: event.target.value })} className={selectClass}>
+                  <option value="">Any reason</option>
+                  {['unreachable', 'wrong_address', 'not_ordered', 'refused'].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}
+                </select>
+                <select aria-label="Filter by language" value={filters.language} onChange={(event) => setFilters({ ...filters, language: event.target.value })} className={selectClass}>
+                  <option value="">Any language</option>
+                  {['en', 'hinglish', 'hi', 'ta', 'ta_latn'].map((value) => <option key={value} value={value}>{value.toUpperCase()}</option>)}
+                </select>
                 <input aria-label="Filter by brand" value={filters.brand} onChange={(event) => setFilters({ ...filters, brand: event.target.value })} placeholder="Brand" className="min-w-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs outline-none focus:border-emerald-600" />
               </div>
             </div>
             <div className="flex-1 overflow-y-auto">
-              {conversations.length === 0 && <p className="p-6 text-center text-sm text-slate-500">No conversations match these filters.</p>}
+              {conversations.length === 0 && !loading && <p className="p-6 text-center text-sm text-slate-500">No conversations match these filters.</p>}
               {conversations.map((item) => <button key={item.id} onClick={() => setSelectedId(item.id)} className={`block w-full border-b border-slate-100 px-4 py-4 text-left transition hover:bg-slate-50 ${selectedId === item.id ? 'bg-emerald-50/70' : ''}`}>
                 <div className="flex items-start justify-between gap-3"><span className="truncate text-sm font-semibold">Shipment {item.awb ?? `#${item.id}`}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${item.status === 'human' ? 'bg-violet-100 text-violet-700' : item.status === 'written' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{titleCase(item.status)}</span></div>
                 <p className="mt-1 truncate text-sm text-slate-600">{item.last_message || 'No messages yet'}</p>
@@ -364,14 +392,14 @@ function OpsConsole() {
                 <button onClick={toggleHuman} className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${detail.human ? 'border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'bg-slate-900 text-white hover:bg-slate-700'}`}>{detail.human ? 'Hand Back to Agent' : 'Take Over'}</button>
               </div>
               <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_250px]">
-                <div className="flex min-h-[350px] flex-col border-b border-slate-100 lg:border-b-0 lg:border-r">
+                <div className="flex min-h-0 flex-1 flex-col border-b border-slate-100 lg:border-b-0 lg:border-r">
                   <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50/70 px-4 py-5 sm:px-6">
                     {detail.messages.map((message) => <ChatBubble key={message.id} message={message} />)}
                     {detail.human && <div className="mx-auto w-fit rounded-full bg-violet-100 px-3 py-1 text-[11px] font-medium text-violet-700">Human agent has taken over — automated replies are paused</div>}
                   </div>
                   {detail.human && <form onSubmit={sendReply} className="flex gap-2 border-t border-slate-100 bg-white p-3 sm:p-4"><input value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Reply to customer…" className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600" /><button disabled={!reply.trim()} className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Send</button></form>}
                 </div>
-                <aside className="p-4 sm:p-5">
+                <aside className="min-h-0 overflow-y-auto p-4 sm:p-5">
                   <h3 className="text-sm font-semibold">Shipment timeline</h3>
                   <p className="mt-1 text-xs text-slate-500">Events recorded for this shipment</p>
                   <div className="mt-5 space-y-0">

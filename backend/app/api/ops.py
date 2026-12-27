@@ -179,14 +179,38 @@ def list_conversations(
     db: Session = Depends(get_db),  # noqa: B008
 ) -> list[dict[str, Any]]:
     conversations = db.scalars(
-        select(Conversation).order_by(Conversation.created_at.desc()).limit(500)
+        select(Conversation).order_by(Conversation.created_at.desc()).limit(100)
     ).all()
+    if not conversations:
+        return []
+
+    conv_ids = [item.id for item in conversations]
     awbs = {item.awb for item in conversations if item.awb}
+
+    metas = db.scalars(
+        select(ConversationMeta).where(ConversationMeta.conversation_id.in_(conv_ids))
+    ).all()
+    meta_by_id = {m.conversation_id: m for m in metas}
+
     events = db.scalars(select(NdrEvent).where(NdrEvent.awb.in_(awbs))).all() if awbs else []
     events_by_awb = {event.awb: event for event in events}
+
+    # Fetch only the latest message per conversation in one query
+    from sqlalchemy import func
+
+    latest_msg_ids = (
+        select(func.max(Message.id))
+        .where(Message.conversation_id.in_(conv_ids))
+        .group_by(Message.conversation_id)
+    )
+    last_messages = db.scalars(
+        select(Message).where(Message.id.in_(latest_msg_ids))
+    ).all()
+    last_msg_by_conv = {m.conversation_id: m.content for m in last_messages}
+
     result: list[dict[str, Any]] = []
     for conversation in conversations:
-        meta = db.get(ConversationMeta, conversation.id)
+        meta = meta_by_id.get(conversation.id)
         event = events_by_awb.get(conversation.awb)
         event_reason, event_brand = _get_reason_brand(event.payload if event else None)
         actual_reason = meta.failure_reason if meta else event_reason
@@ -200,12 +224,6 @@ def list_conversations(
             continue
         if brand and brand.lower() not in actual_brand.lower():
             continue
-        last_message = db.scalar(
-            select(Message)
-            .where(Message.conversation_id == conversation.id)
-            .order_by(Message.created_at.desc(), Message.id.desc())
-            .limit(1)
-        )
         result.append(
             {
                 "id": conversation.id,
@@ -215,11 +233,10 @@ def list_conversations(
                 "language": conversation.language,
                 "brand": actual_brand,
                 "created_at": conversation.created_at,
-                "last_message": last_message.content if last_message else "",
+                "last_message": last_msg_by_conv.get(conversation.id, ""),
             }
         )
     return result
-
 
 @ops_router.get("/conversations/{conversation_id}")
 def get_conversation(
@@ -366,9 +383,35 @@ RTO_EVENT_TYPES = {"rto", "rto_confirmed", "confirm_rto"}
 def get_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
     conversations = db.scalars(select(Conversation)).all()
     contacted = len(conversations)
+    if not conversations:
+        return {
+            "contacted": 0,
+            "resolved": 0,
+            "rescued": 0,
+            "rto_count": 0,
+            "rescued_pct": 0,
+            "median_time_to_resolve_sec": None,
+            "definitions": {
+                "contacted": "Total conversations opened and recorded in the system.",
+                "resolved": "Conversations in a completed state: written, closed, opted out, or refused.",
+                "rescued_pct": "Conversations with a delivery-saving update (reattempt, address update, or prepaid switch) divided by contacted. Excludes RTOs.",
+                "rto_count": "Conversations that resulted in a confirmed return-to-origin (RTO).",
+                "median_time_to_resolve_sec": "Median elapsed seconds from opening to resolution of completed conversations.",
+            },
+        }
+
+    conv_ids = [item.id for item in conversations]
     resolved = [item for item in conversations if item.state in RESOLVED_STATES]
 
-    # Batch-fetch meta & timeline events to avoid N+1 queries
+    # Batch-fetch meta in 1 query instead of 1,997
+    meta_by_id = {
+        m.conversation_id: m
+        for m in db.scalars(
+            select(ConversationMeta).where(ConversationMeta.conversation_id.in_(conv_ids))
+        ).all()
+    }
+
+    # Batch-fetch timeline events in 1 query
     awbs = {item.awb for item in conversations if item.awb}
     events_by_awb: dict[str, set[str]] = {}
     if awbs:
@@ -377,15 +420,32 @@ def get_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
         ).all():
             events_by_awb.setdefault(ev.awb, set()).add(ev.event_type.lower())
 
+    # Batch-fetch last message time only for resolved conversations missing resolved_at
+    missing_resolved_ids = [
+        c.id
+        for c in resolved
+        if not (meta_by_id.get(c.id) and meta_by_id[c.id].resolved_at)
+    ]
+    last_msg_time_by_conv: dict[int, datetime] = {}
+    if missing_resolved_ids:
+        from sqlalchemy import func
+
+        for conv_id, max_ts in db.execute(
+            select(Message.conversation_id, func.max(Message.created_at))
+            .where(Message.conversation_id.in_(missing_resolved_ids))
+            .group_by(Message.conversation_id)
+        ).all():
+            if max_ts is not None:
+                last_msg_time_by_conv[conv_id] = max_ts
+
     rescued = 0
     rto_count = 0
     resolve_times: list[float] = []
 
     for conversation in conversations:
-        meta = db.get(ConversationMeta, conversation.id)
+        meta = meta_by_id.get(conversation.id)
         ev_types = events_by_awb.get(conversation.awb or "", set())
 
-        # Count as rescued only if a delivery-saving write occurred (never RTO)
         if conversation.state == ConversationState.WRITTEN.value:
             is_rto = bool(ev_types & RTO_EVENT_TYPES) or (
                 getattr(meta, "outcome", None) == "rto"
@@ -399,17 +459,12 @@ def get_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
             elif is_rescue:
                 rescued += 1
 
-        # Time to resolve for completed conversations
         if conversation.state in RESOLVED_STATES:
-            resolved_at = meta.resolved_at if meta and meta.resolved_at else None
-            if resolved_at is None:
-                last_message = db.scalar(
-                    select(Message)
-                    .where(Message.conversation_id == conversation.id)
-                    .order_by(Message.created_at.desc(), Message.id.desc())
-                    .limit(1)
-                )
-                resolved_at = last_message.created_at if last_message else None
+            resolved_at = (
+                meta.resolved_at
+                if meta and meta.resolved_at
+                else last_msg_time_by_conv.get(conversation.id)
+            )
             if resolved_at and conversation.created_at:
                 resolve_times.append(
                     max(0.0, (resolved_at - conversation.created_at).total_seconds())
@@ -433,6 +488,7 @@ def get_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
         ),
         "definitions": definitions,
     }
+
 @ops_router.post("/demo/start")
 def start_demo(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
     demo_id = secrets.token_hex(8)
