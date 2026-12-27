@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,9 +12,10 @@ from sqlalchemy.pool import StaticPool
 
 os.environ["ENABLE_EVAL_HOOKS"] = "true"
 
+from app.api.ops import send_due_reminders
 from app.db import get_db
 from app.main import app
-from app.models import Base
+from app.models import Base, Conversation
 
 
 @pytest.fixture
@@ -98,3 +100,42 @@ def test_demo_chat_human_takeover_and_handback(client: TestClient) -> None:
     ).json()
     assert detail["timeline_events"]
     assert any(message["role"] == "assistant" for message in detail["messages"])
+
+
+def test_stop_persists_across_customer_messages(client: TestClient) -> None:
+    headers = {"Authorization": "Bearer test-ops-password"}
+    demo = client.post("/api/ops/demo/start", headers=headers)
+    token = demo.json()["chat_token"]
+    public_chat = f"/api/chat/{token}"
+
+    first = client.post(f"{public_chat}/messages", json={"text": "STOP"})
+    assert first.status_code == 200
+    second = client.post(f"{public_chat}/messages", json={"text": "Please resend"})
+    assert second.status_code == 200
+    assert second.json() == {"messages": []}
+
+
+def test_single_reminder_helper() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    with Session(engine, expire_on_commit=False) as db:
+        conversation = Conversation(
+            awb="AWB-REMINDER",
+            state="collecting",
+            language="en",
+            pending={},
+            reminder_due_at=datetime.now(UTC) - timedelta(minutes=1),
+            reminder_sent=False,
+        )
+        db.add(conversation)
+        db.commit()
+
+        assert send_due_reminders(db) == 1
+        assert send_due_reminders(db) == 0
+        db.refresh(conversation)
+        assert conversation.reminder_sent is True
+    engine.dispose()

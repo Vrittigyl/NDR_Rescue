@@ -38,6 +38,10 @@ class Conversation(Base):
     pending_action: Mapped[str | None] = mapped_column(String(32))
     pending: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     ambiguous_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reminder_due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reminder_sent: Mapped[bool] = mapped_column(nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

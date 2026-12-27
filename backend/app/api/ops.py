@@ -3,7 +3,7 @@ from __future__ import annotations
 import hmac
 import os
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from statistics import median
 from typing import Any
 
@@ -22,6 +22,7 @@ from app.models import (
     ConversationMeta,
     Message,
     NdrEvent,
+    OptOut,
     TimelineEvent,
 )
 
@@ -35,6 +36,68 @@ RESOLVED_STATES = {
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def reminder_due_at(now: datetime | None = None) -> datetime:
+    current = now or _utcnow()
+    try:
+        delay = int(os.getenv("REMINDER_DELAY_MINUTES", "30"))
+    except ValueError:
+        delay = 30
+    return current + timedelta(minutes=max(1, delay))
+
+
+def _customer_has_replied(db: Session, conversation: Conversation) -> bool:
+    return db.scalar(
+        select(Message.id)
+        .where(
+            Message.conversation_id == conversation.id,
+            Message.role == "customer",
+        )
+        .limit(1)
+    ) is not None
+
+
+def send_due_reminders(db: Session, now: datetime | None = None) -> int:
+    """Send at most one reminder to each eligible conversation."""
+    current = now or _utcnow()
+    conversations = db.scalars(
+        select(Conversation).where(
+            Conversation.reminder_sent.is_(False),
+            Conversation.reminder_due_at.is_not(None),
+            Conversation.reminder_due_at <= current,
+        )
+    ).all()
+    sent = 0
+    from app.agent.templates import get_template
+
+    for conversation in conversations:
+        if (
+            conversation.state in {ConversationState.OPTED_OUT.value, ConversationState.CLOSED.value}
+            or _customer_has_replied(db, conversation)
+            or db.get(OptOut, conversation.awb) is not None
+        ):
+            conversation.reminder_sent = True
+            continue
+        if conversation.awb:
+            db.add(
+                TimelineEvent(
+                    awb=conversation.awb,
+                    event_type="reminder_sent",
+                    details={"conversation_id": conversation.id},
+                )
+            )
+        db.add(
+            Message(
+                conversation_id=conversation.id,
+                role="assistant",
+                content=get_template(conversation.language, "reminder"),
+            )
+        )
+        conversation.reminder_sent = True
+        sent += 1
+    db.commit()
+    return sent
 
 
 def _meta(db: Session, conversation: Conversation) -> ConversationMeta:
@@ -98,6 +161,9 @@ def _restore_engine(conversation: Conversation, db: Session) -> ConversationEngi
         except ValueError:
             pass
     engine.context.ambiguous_count = conversation.ambiguous_count
+    if conversation.awb and db.get(OptOut, conversation.awb) is not None:
+        engine.context.state = ConversationState.OPTED_OUT
+        engine.context.pending_action = None
     return engine
 
 
@@ -368,6 +434,11 @@ def ops_reply(
     }
 
 
+@ops_router.post("/reminders/run")
+def run_reminders(db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008
+    return {"sent": send_due_reminders(db)}
+
+
 RESCUE_EVENT_TYPES = {
     "reattempt",
     "reattempt_scheduled",
@@ -516,6 +587,8 @@ def start_demo(db: Session = Depends(get_db)) -> dict[str, Any]:  # noqa: B008
         language="en",
         pending={},
         ambiguous_count=0,
+        reminder_due_at=reminder_due_at(),
+        reminder_sent=False,
     )
     token = secrets.token_urlsafe(24)
     db.add(event)
@@ -607,18 +680,20 @@ async def customer_message(
             content=body.text.strip(),
         )
     )
+    conversation.reminder_sent = True
     replies: list[dict[str, str]] = []
     if not meta.human:
         engine = _restore_engine(conversation, db)
         reply = await engine.process(body.text)
         _persist_engine(conversation, engine)
-        db.add(
-            Message(
-                conversation_id=conversation.id,
-                role="assistant",
-                content=reply.message,
+        if reply.message:
+            db.add(
+                Message(
+                    conversation_id=conversation.id,
+                    role="assistant",
+                    content=reply.message,
+                )
             )
-        )
         if conversation.state == ConversationState.HUMAN.value and not meta.human:
             meta.human = True
             db.add(

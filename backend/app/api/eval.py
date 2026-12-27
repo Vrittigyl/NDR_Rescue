@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,6 +16,14 @@ from app.models import Conversation, Message
 from app.tms.client import TMSClient
 
 router = APIRouter(prefix="/api/eval")
+
+
+def _reminder_due_at() -> datetime:
+    try:
+        delay = int(os.getenv("REMINDER_DELAY_MINUTES", "30"))
+    except ValueError:
+        delay = 30
+    return datetime.now(UTC) + timedelta(minutes=max(1, delay))
 
 
 class CreateConversationRequest(BaseModel):
@@ -149,7 +157,7 @@ async def create_conversation(
                 None,
             )
             failure_reason = _failure_reason_from(str((failed_event or {}).get("detail", "")))
-    except Exception as exc:  # noqa: BLE001, S110 - opening remains customer-safe
+    except Exception:  # noqa: BLE001, S110 - opening remains customer-safe
         pass
 
     conversation = Conversation(
@@ -158,6 +166,8 @@ async def create_conversation(
         language=language,
         pending={},
         ambiguous_count=0,
+        reminder_due_at=_reminder_due_at(),
+        reminder_sent=False,
     )
     db.add(conversation)
     db.flush()

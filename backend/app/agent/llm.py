@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from datetime import date as DateType
@@ -10,6 +11,8 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.privacy import PIIMasker, pii_masker
+
+log = logging.getLogger(__name__)
 
 Language = Literal["en", "hinglish", "hi", "ta", "ta_latn"]
 Intent = Literal[
@@ -97,7 +100,7 @@ class LLMAdapter:
 
     async def parse(self, text: str) -> ParsedConversation | None:
         if not self.api_key:
-            print("[LLM:SKIP] GROQ_API_KEY is missing")
+            log.warning("LLM adapter skipped: GROQ_API_KEY is missing")
             return None
         masked = self.masker.mask(text)
         system = (
@@ -130,15 +133,13 @@ class LLMAdapter:
                 },
             )
             elapsed = time.perf_counter() - t0
-            print(f"[LLM:TIME] {elapsed:.2f}s status={response.status_code}")
+            log.debug("LLM request completed in %.2fs status=%s", elapsed, response.status_code)
             if response.is_error:
-                print(
-                    f"[LLM:HTTP_ERR] status={response.status_code} body={response.text[:300]}"
-                )
+                log.warning("LLM HTTP error status=%s", response.status_code)
                 return None
             content = response.json()["choices"][0]["message"]["content"]
             if not isinstance(content, str):
-                print("[LLM:BAD_CONTENT] response content was not a string")
+                log.warning("LLM response content was not text")
                 return None
             return validate_llm_json(content)
         except (
@@ -149,10 +150,5 @@ class LLMAdapter:
             ValidationError,
             TypeError,
         ) as exc:
-            print(f"[LLM:ERR] {type(exc).__name__}")
+            log.warning("LLM request failed: %s", type(exc).__name__)
             return None
-
-
-LLMAdapter = LLMAdapter
-LLMAdapter = LLMAdapter
-GroqLLM = LLMAdapter
